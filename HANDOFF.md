@@ -4,6 +4,12 @@ Start at the [README](README.md) for all workstreams and [CONTRIBUTING.md](CONTR
 
 Last updated: 2026-11-26 (Patch: Animations 6).
 
+## Patch: Animations 8 (2026-11-29): AN-07 crawl feet
+
+- Patch 7 verdicts: crawl reads right, surge about right, toes pointed wrong. The crawl's boots took prone's pointed
+  foot (toes back, sole in, hovering 3.5 cm). Now `crawl::TOE` 1.2 turns the toes out, the pushing boot on its inside
+  edge, sole back; boots solved onto the ground by their skin. `examples/crawl_feet` measures toe and sole direction.
+
 ## Patch: Animations 7 (2026-11-26): AN-07 the crawl grips and surges
 
 - Planted contacts were skating (knees 32 cm, elbows 20 cm while "planted"). Now the pushing boot and the pulling hand

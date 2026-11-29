@@ -100,6 +100,9 @@ pub const BOOT_BACK: f32 = 0.535;
 /// further back, under the face.
 pub const HAND_AHEAD: f32 = 0.52;
 pub const PALM_OUT: f32 = 0.0;
+/// AN-07: the boots' toe roll (rad, + lifts the toe), taking back most of prone's pointed foot: the frog leg turns the
+/// toes out and the boot pushes on its inside edge; the straight leg rests on its toes, turned out.
+pub const TOE: f32 = 1.2;
 /// AN-07: how far a straight leg lies turned out (rad of thigh roll): the boot on its inside edge.
 pub const LEG_TURN: f32 = 0.9;
 /// AN-07: how much the solver resists moving a joint from the previous row (per rad, against misses per m): no joint
@@ -256,7 +259,7 @@ fn solve_n<const N: usize, const M: usize>(mut x: [f32; N], f: impl Fn([f32; N])
 
 /// The pose parts every row shares: prone and flat, the rifle along the right forearm in the right hand.
 pub fn base() -> PoseParams {
-    PoseParams { prone: 1.0, rifle: RIFLE_PITCH, rifle_yaw: RIFLE_ROLL, ..Default::default() }
+    PoseParams { prone: 1.0, rifle: RIFLE_PITCH, rifle_yaw: RIFLE_ROLL, toe: [TOE; 2], ..Default::default() }
 }
 
 /// Applies a solved row to a pose.
@@ -280,7 +283,7 @@ pub fn apply(p: &mut PoseParams, r: &[f32; F]) {
 
 /// Places the four limbs for the body set in `r` (hips, chest, roll): each knee and elbow on its spot (or as near as
 /// it reaches), shins down to the toes, forearms forward. Returns the misses, weighted: planted limbs count fully.
-fn place_limbs(phase: f32, r: &mut [f32; F], up: [f32; 2]) -> [f32; 12] {
+fn place_limbs(phase: f32, r: &mut [f32; F], up: [f32; 4]) -> [f32; 12] {
     let mut p = base();
     apply(&mut p, r);
     p.bob = surge(phase);
@@ -298,7 +301,7 @@ fn place_limbs(phase: f32, r: &mut [f32; F], up: [f32; 2]) -> [f32; 12] {
         // goes from one to the other.
         let us = (phase + if i == 0 { 0.0 } else { 0.5 }).rem_euclid(1.0);
         let dragged = if us >= 0.5 { 1.0 } else if us < DRAW { let t = us / DRAW; 1.0 - t * t * (3.0 - 2.0 * t) } else { 0.0 };
-        let want = Vec3::new(hip.x + g * BOOT_OUT, hip.y - back + dragged * surge(phase), ANKLE_H + lift);
+        let want = Vec3::new(hip.x + g * BOOT_OUT, hip.y - back + dragged * surge(phase), ANKLE_H + lift + up[2 + i]);
         let kh = KNEE_H + lift;
         let x0 = [r[i], r[4 + i], r[19 + i], r[2 + i]];
         let [h, s, ro, kn] = solve_n(x0, |x| {
@@ -385,7 +388,7 @@ pub fn solve_row(phase: f32, prev: Option<&[f32; F]>) -> [f32; F] {
         let now = ((hip.z - sh.z) / len).clamp(-0.9, 0.9).asin();
         r[14] += want - now;
     }
-    place_limbs(phase, &mut r, [0.0; 2]);
+    place_limbs(phase, &mut r, [0.0; 4]);
     // Eyes ahead: the head takes back the chest's pitch, and lags the surge (AN-07).
     r[17] = 1.0 + r[14] + nod(phase);
     r
@@ -432,28 +435,35 @@ pub fn solve() -> Vec<[f32; F]> {
         }
     }
     // AN-04: each arm is lifted where its skin would touch down below the ground (the elbow's centre sits on its mark,
-    // but a roll or a landing can tip the elbow's point under), so nothing pokes through.
-    let mut up = vec![[0.0f32; 2]; ROWS];
-    for pass in 0..4 {
+    // but a roll or a landing can tip the elbow's point under), so nothing pokes through. AN-07: each boot is set by its
+    // skin too, lying on the ground (BOOT_CLEAR, plus its lift drawing up): its edge, not its ankle, meets the ground.
+    let mut up = vec![[0.0f32; 4]; ROWS];
+    for pass in 0..8 {
         for k in 0..ROWS {
+            let phase = k as f32 / ROWS as f32;
             let mut r = rows[k];
             if pass == 0 {
-                place_limbs(k as f32 / ROWS as f32, &mut r, up[k]);
+                place_limbs(phase, &mut r, up[k]);
             }
             let mut p = base();
             apply(&mut p, &r);
-            let low = arm_low(&p);
+            let low = parts_low(&p);
             let mut again = false;
             for i in 0..2 {
                 if low[i] < ARM_CLEAR {
                     up[k][i] += ARM_CLEAR - low[i];
                     again = true;
                 }
+                let want = BOOT_CLEAR + boot_stroke(phase + if i == 0 { 0.0 } else { 0.5 }).1;
+                if (low[2 + i] - want).abs() > 0.001 {
+                    up[k][2 + i] += want - low[2 + i];
+                    again = true;
+                }
             }
             if again {
-                place_limbs(k as f32 / ROWS as f32, &mut r, up[k]);
+                place_limbs(phase, &mut r, up[k]);
             }
-            r[17] = 1.0 + r[14] + nod(k as f32 / ROWS as f32);
+            r[17] = 1.0 + r[14] + nod(phase);
             rows[k] = r;
         }
     }
@@ -463,23 +473,29 @@ pub fn solve() -> Vec<[f32; F]> {
 /// How far an arm's skin stays above the ground at least (m, `solve`).
 pub const ARM_CLEAR: f32 = 0.012;
 
-/// The lowest point of each arm's skin (upper arm and forearm; m).
-fn arm_low(p: &PoseParams) -> [f32; 2] {
+/// How far a boot's lowest skin sits above the ground (m, `solve`): resting on it.
+pub const BOOT_CLEAR: f32 = 0.007;
+
+/// The lowest point of each arm's skin (upper arm and forearm) and each boot's (m): left arm, right arm, left boot,
+/// right boot.
+fn parts_low(p: &PoseParams) -> [f32; 4] {
     use std::sync::OnceLock;
-    static ARMS: OnceLock<Vec<(Vec3, f32, usize)>> = OnceLock::new();
-    let arms = ARMS.get_or_init(|| {
+    static PARTS: OnceLock<Vec<(Vec3, f32, usize)>> = OnceLock::new();
+    let parts = PARTS.get_or_init(|| {
         crate::mesh::figure()
             .vertices
             .iter()
             .filter_map(|v| match crate::mesh::part_of(v.color) {
                 Part::LeftArm | Part::LeftForearm => Some((Vec3::from(v.pos), v.color, 0)),
                 Part::RightArm | Part::RightForearm => Some((Vec3::from(v.pos), v.color, 1)),
+                Part::LeftFoot => Some((Vec3::from(v.pos), v.color, 2)),
+                Part::RightFoot => Some((Vec3::from(v.pos), v.color, 3)),
                 _ => None,
             })
             .collect()
     });
-    let mut low = [f32::MAX; 2];
-    for (at, c, i) in arms {
+    let mut low = [f32::MAX; 4];
+    for (at, c, i) in parts {
         low[*i] = low[*i].min(crate::pose::pose_mesh_vertex(*at, *c, p).z);
     }
     low

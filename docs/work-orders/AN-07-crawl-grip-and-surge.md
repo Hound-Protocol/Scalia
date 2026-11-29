@@ -2,7 +2,7 @@
 
 - **ID:** AN-07
 - **Revision:** v1.0
-- **Status:** shipped (Patch: Animations 7), in-game verdict pending
+- **Status:** shipped (Patch: Animations 7, Alpha 0.1.50; feet in Patch: Animations 8). Player verdicts on 7: reads right (no more sliding), surge about right, toes point wrong (fixed in 8)
 - **Date:** 2026-11-26
 - **Owner:** animation lane
 - **Base:** main 63a0efe (Alpha 0.1.49)
@@ -37,6 +37,13 @@ report after Patch: Animations 6: "it just looks like sliding with animation".
 6. Solver steadiness: joints resist moving from the previous row (`STEADY`), straight legs lie turned out
    (`LEG_TURN`), the elbow never bends past straight, the arm's swing is wrapped into (-pi, pi].
 
+7. **Feet** (Patch: Animations 8, player: "toes point wrong"). The crawl inherited prone's pointed foot
+   (`PRONE_POINT` -1.2): toes straight back, sole turned in (the boot on its outer edge), lowest boot skin 3.5 cm up.
+   Now `crawl::TOE` 1.2 (+ lifts the toe, faded sideways by |fwd|, mirrored as `CRAWL_TOE`): the frog leg turns the
+   toes out and the pushing boot lies on its inside edge, sole facing back; the resting leg rests on its toes, turned
+   out. Each boot's height is solved from its skin (`BOOT_CLEAR` 0.007, `parts_low`). Test
+   `the_boots_turn_out_and_push_on_their_inside_edge`; resting knee limit 0.4 rad (on its toes the knee stays soft).
+
 Not done: counter-rotation (shoulders against hips). The roll was rated right in Patch 6, and the propped pulling
 forearm lifting its own shoulder matches the stroke.
 
@@ -60,10 +67,12 @@ forearm lifting its own shoulder matches the stroke.
 | Hips / chest height span | 0.0 / 0.0 cm | 2.0 / 2.8 cm |
 | Largest joint jump between rows | 1.58 rad | 0.44 rad |
 | Rifle clearance | > 1 cm | > 1.5 cm |
+| Boot toe direction (heel to toe) | straight back | out to the side (x 0.52 to 0.91), sole facing back |
+| Lowest boot skin | 3.5 cm up | 0.3 to 0.7 cm |
 
 Filmstrips: `scripts/anim_sheet.py` with specs `32@<phase>#<STRIDE*phase>` (the figure drawn where he is).
 
 ## Next action
 
-Player verdict in game: does the crawl now read as pulling and pushing? Then AN-06 (rifle forearm in standing
+Player verdict on the feet (Patch 8). Then AN-06 (rifle forearm in standing
 carries).
