@@ -44,12 +44,13 @@ fn shoulder_stretch(pose: scalia_render::pose::Pose, arm_side: bool) -> f32 {
 
 /// The upper arm keeps its shape (Patch: Animations 5): no arm triangle is drawn out into a wedge, even with the arm
 /// swung overhead in the crawl (it was x5 there); the armpit band of torso beside it stays within 5% of before
-/// (the crawl's body roll, Patch: Animations 5, and its lifted reach, AN-04, open it a little more).
+/// (the crawl's body roll, Patch: Animations 5, and its lifted reach, AN-04, open it a little more). AN-08: with the
+/// armpit no longer folded into the chest, prone and crawling it opens far less (crawl x5.5 to x3.6).
 #[test]
 fn upper_arms_keep_their_shape() {
     use scalia_render::pose::Pose;
     let mut over = Vec::new();
-    for (pose, band) in [(Pose::Walk, 2.3), (Pose::Run, 2.3), (Pose::StandAim, 2.7), (Pose::Prone, 3.8), (Pose::Crawl, 5.6)] {
+    for (pose, band) in [(Pose::Walk, 2.3), (Pose::Run, 2.3), (Pose::StandAim, 2.7), (Pose::Prone, 3.5), (Pose::Crawl, 4.0)] {
         let (a, t) = (shoulder_stretch(pose, true), shoulder_stretch(pose, false));
         if a > 2.0 {
             over.push(format!("{pose:?}: upper arm stretched x{a:.2} > x2.0"));
@@ -59,4 +60,25 @@ fn upper_arms_keep_their_shape() {
         }
     }
     assert!(over.is_empty(), "{over:?}");
+}
+
+/// AN-08: each upper arm's cut from the torso runs round the shoulder joint, within 12 cm of its pivot. The converter
+/// had folded the T-pose armpit 21 cm down into the chest (`scripts/glb_figure.py` ARMPIT_DROP); raised overhead
+/// (prone, crawling) the arm hurled those points about half a metre and drew the torso into a sliver under the arm.
+#[test]
+fn the_arms_cut_runs_round_the_shoulder() {
+    use glam::Vec3;
+    use scalia_render::mesh::{figure, part_of, Part};
+    use scalia_render::pose::{SHOULDER_X, SHOULDER_Z};
+    let fig = figure();
+    for (arm, x) in [(Part::LeftArm, -SHOULDER_X), (Part::RightArm, SHOULDER_X)] {
+        let at = |q: Part| -> Vec<Vec3> { fig.vertices.iter().filter(|v| part_of(v.color) == q).map(|v| Vec3::from(v.pos)).collect() };
+        let (a, t) = (at(arm), at(Part::Torso));
+        let pivot = Vec3::new(x, 0.0, SHOULDER_Z);
+        let cut: Vec<Vec3> = a.iter().filter(|p| t.iter().any(|q| q.distance(**p) < 1e-4)).copied().collect();
+        let far = |below: bool| cut.iter().filter(|p| !below || p.z < SHOULDER_Z).map(|p| p.distance(pivot)).fold(0.0f32, f32::max);
+        // Under the shoulder (the armpit) within 12 cm; over it the plate carrier's strap rides on the arm, to 16.
+        assert!(!cut.is_empty() && far(true) < 0.12, "{arm:?}: the cut reaches {:.3} m from the shoulder under the arm", far(true));
+        assert!(far(false) < 0.16, "{arm:?}: the cut reaches {:.3} m from the shoulder", far(false));
+    }
 }
