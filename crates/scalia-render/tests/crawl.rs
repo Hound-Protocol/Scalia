@@ -157,7 +157,8 @@ fn one_leg_always_lies_straight_back() {
         let phase = k as f32 / 32.0;
         let p = params_dir(Pose::Crawl, phase, 0.0);
         let out = knee_out(phase, 0.0);
-        let straight = (0..2).any(|i| p.knee[i] < 0.3 && out[i] < 0.1);
+        // AN-07: resting on its toes (turned out) the knee stays a little soft, up to 0.4 rad.
+        let straight = (0..2).any(|i| p.knee[i] < 0.4 && out[i] < 0.1);
         assert!(straight, "phase {k}/32: both legs bent (knee {:.2?}, out {:.2?})", p.knee, out);
     }
 }
@@ -362,4 +363,31 @@ fn the_body_surges_and_rises_with_the_stroke() {
     let (lo, hi) = span(&nods);
     assert!(hi - lo > 0.06, "the head nods only {:.3} rad with the surge", hi - lo);
     assert!(tn > ta && tn - ta <= n / 16, "the head tips back most at {tn}/{n}, the body speeds up most at {ta}/{n}");
+}
+
+/// AN-07 (player: "toes point wrong"): the boots no longer point straight back like a ballet point with the sole turned
+/// in. Crawling ahead the toes turn out to the side and the sole faces back: a pushing boot lies on its inside edge
+/// (toes out, the sole pushing back against the ground), a resting one on its toes, turned out. And they touch the
+/// ground: before, the lowest boot skin hovered 3.5 cm up the whole cycle.
+#[test]
+fn the_boots_turn_out_and_push_on_their_inside_edge() {
+    use scalia_render::pose::{HEEL_Y, TOE_Y};
+    let body = Body::new();
+    for k in 0..32 {
+        let u = k as f32 / 32.0;
+        let p = params_dir(Pose::Crawl, u, 0.0);
+        for (i, (g, part)) in [(-1.0f32, Part::LeftFoot), (1.0, Part::RightFoot)].into_iter().enumerate() {
+            let toe = (at(&p, part, Vec3::new(g * 0.1, TOE_Y, 0.03)) - at(&p, part, Vec3::new(g * 0.1, HEEL_Y, 0.03))).normalize();
+            let sole = (at(&p, part, Vec3::new(g * 0.1, 0.0, 0.0)) - at(&p, part, Vec3::new(g * 0.1, 0.0, 0.05))).normalize();
+            assert!(toe.x * g > 0.45, "phase {k}/32 boot {i}: the toes point {toe:?}, not out to the side");
+            assert!(sole.y < -0.7, "phase {k}/32 boot {i}: the sole faces {sole:?}, not back");
+            // Through most of the push (it ends rolling onto the toes as the leg straightens).
+            let us = (u + if i == 0 { 0.0 } else { 0.5 }).rem_euclid(1.0);
+            if (crawl::DRAW..0.4).contains(&us) {
+                assert!(toe.z > -0.5, "phase {k}/32 boot {i}: pushing, the toes dig down {toe:?}; it pushes on its edge");
+            }
+        }
+        let s = body.stats(&p);
+        assert!(s.boot < 0.012, "phase {k}/32: the lowest boot hovers {:.3} m up", s.boot);
+    }
 }
