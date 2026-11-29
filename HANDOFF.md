@@ -4,6 +4,13 @@ Start at the [README](README.md) for all workstreams and [CONTRIBUTING.md](CONTR
 
 Last updated: 2026-11-26 (Patch: Animations 6).
 
+## Patch: Animations 9 (2026-11-29): AN-08 armpit
+
+- The converter had folded the armpit skin 21 cm into the chest; a raised arm drew it into a sliver. Fixed in
+  `scripts/glb_figure.py` (folded points moved up to the armpit; regenerate with `python3 -I scripts/glb_figure.py
+  assets/source/low_poly_soldier.glb crates/scalia-render/assets/soldier.fig`). Patch 8 verdict: feet look right.
+- Tools: `examples/armpit_report [pose id]`; `anim_sheet.py` FOCUS (close-up) and STRETCH (stretched skin magenta).
+
 ## Patch: Animations 8 (2026-11-29): AN-07 crawl feet
 
 - Patch 7 verdicts: crawl reads right, surge about right, toes pointed wrong. The crawl's boots took prone's pointed

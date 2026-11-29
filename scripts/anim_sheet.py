@@ -9,7 +9,9 @@ then optionally `*<heading rad>` to turn the figure that way (positive to his le
 VIEWS="top,side,front,back,q" (default) picks the rows; a view is a name or `<azimuth deg>:<elevation deg>` (azimuth 0
 looks at his right side with forward to the right, 90 at his face, -90 at his back). Every column of a row shares one
 frame, so motion between columns is real motion. The ground grid is 0.25 m; anything below the ground is outlined red.
-LABELS="a,b,..." names the columns; TITLE sets a title; ZMAX=<m> draws only what is below that height.
+LABELS="a,b,..." names the columns; TITLE sets a title; ZMAX=<m> draws only what is below that height; FOCUS=x,y,z,r
+frames every panel on that point of the figure (m, before `#` shifts) with r metres either side, for close-ups;
+STRETCH=<x> paints magenta every triangle with an edge drawn out more than x times its length standing (pose 0).
 """
 import os, re, subprocess, sys
 import numpy as np
@@ -34,6 +36,11 @@ for s in specs:
 subprocess.run(['cargo', 'run', '-q', '--release', '-p', 'scalia-render', '--example', 'stance_dump', '--', raw, *base],
                cwd=root, check=True)
 d = np.fromfile(raw, dtype='<f4').reshape(len(specs), -1, 4)
+ref = None
+if os.environ.get('STRETCH'):
+    subprocess.run(['cargo', 'run', '-q', '--release', '-p', 'scalia-render', '--example', 'stance_dump', '--', raw, '0'], cwd=root, check=True, capture_output=True)
+    r0 = np.fromfile(raw, dtype='<f4').reshape(-1, 3, 4)[:, :, :3]
+    ref = np.stack([np.linalg.norm(r0[:, a] - r0[:, (a + 1) % 3], axis=1) for a in range(3)], 1)
 src = open(os.path.join(root, 'crates/scalia-render/src/gpu.rs')).read()
 pal = src[src.index('PALETTE'):]
 pal = pal[pal.index('= [') + 3:]
@@ -92,10 +99,17 @@ for row, (az, el) in enumerate(views):
         for k in order:
             shade = 0.45 + 0.55 * abs(float(nrm[k] @ light))
             polys.append(proj[i][k])
-            cols.append(np.clip(np.array(col(t[k, 0, 3])) * shade * 1.5, 0, 1))
+            long = ref is not None and max(np.linalg.norm(pts[k, a] - pts[k, (a + 1) % 3]) / max(ref[k, a], 0.01) for a in range(3)) > float(os.environ['STRETCH'])
+            cols.append((0.9, 0.1, 0.8) if long else np.clip(np.array(col(t[k, 0, 3])) * shade * 1.5, 0, 1))
             edges.append((0.85, 0.05, 0.05, 1.0) if pts[k, :, 2].min() < -0.01 else (0, 0, 0, 0.12))
         ax.add_collection(PolyCollection(polys, facecolors=cols, edgecolors=edges, linewidths=0.35))
-        ax.set_xlim(c[0] - h, c[0] + h); ax.set_ylim(c[1] - h, c[1] + h)
+        if os.environ.get('FOCUS'):
+            fx, fy, fz, fr = (float(v) for v in os.environ['FOCUS'].split(','))
+            fp = np.array([fx, fy + shift[i], fz])
+            fc = np.array([fp @ r, fp @ u])
+            ax.set_xlim(fc[0] - fr, fc[0] + fr); ax.set_ylim(fc[1] - fr, fc[1] + fr)
+        else:
+            ax.set_xlim(c[0] - h, c[0] + h); ax.set_ylim(c[1] - h, c[1] + h)
         ax.set_aspect('equal'); ax.axis('off')
         if row == 0:
             ax.set_title(labels[i] if i < len(labels) else specs[i], fontsize=8)

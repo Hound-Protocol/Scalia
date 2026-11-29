@@ -2,7 +2,7 @@
 
 - **ID:** AN-07
 - **Revision:** v1.0
-- **Status:** shipped (Patch: Animations 7, Alpha 0.1.50; feet in Patch: Animations 8). Player verdicts on 7: reads right (no more sliding), surge about right, toes point wrong (fixed in 8)
+- **Status:** done. Patch: Animations 7 (Alpha 0.1.50) and 8 (Alpha 0.1.51). Player verdicts: reads right (no more sliding), surge about right, feet look right after 8
 - **Date:** 2026-11-26
 - **Owner:** animation lane
 - **Base:** main 63a0efe (Alpha 0.1.49)

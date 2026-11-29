@@ -32,6 +32,12 @@ HEIGHT = 1.79  # top of the helmet
 # How close to the body each part is: seams go to the lower rank.
 RANK = {8: 0, 10: 1, 1: 1, 2: 1, 3: 1, 4: 1, 6: 2, 7: 2, 11: 2, 12: 2, 9: 3}
 RIFLE_CELL = 0.02  # vertex clustering cell for the rifle (m)
+# How much of a vertex's weight must be on an arm's chain for it to join the arm (env ARM_ON to try others).
+ARM_ON = float(os.environ.get('ARM_ON', '0.5'))
+# How far in from the shoulder line a point is inside the chest, not on the arm (m, env CHEST_IN).
+CHEST_IN = float(os.environ.get('CHEST_IN', '0.06'))
+# How far below the shoulder the armpit's apex is (m).
+ARMPIT_DROP = float(os.environ.get('ARMPIT_DROP', '0.05'))
 
 
 def code(pal, part):
@@ -220,7 +226,7 @@ def convert(path):
         for s, a_part, f_part in (('L', L_ARM, L_FORE), ('R', R_ARM, R_FORE)):
             wa = sum(we[:, i] * np.isin(jo[:, i], arms[s]) for i in range(4))
             wf = sum(we[:, i] * np.isin(jo[:, i], fore[s]) for i in range(4))
-            on = wa > 0.5
+            on = wa > ARM_ON
             dom[on] = np.where(wf[on] > wa[on] - wf[on], f_part, a_part)
         # Fit: uniform scale, then the piecewise z maps; arms are moved out to the shoulder line.
         out = np.empty_like(vv)
@@ -234,6 +240,13 @@ def convert(path):
             ax = np.where(sx < 0, J['arm.L'][0], J['arm.R'][0]) * k
             out[is_arm, 0] = out[is_arm, 0] - ax + sx * SHOULDER_X
             out[is_arm, 1] = out[is_arm, 1] - (J['arm.L'][1] - J['hips'][1]) * k
+        # AN-08: swinging the T-posed arms down folds their armpit skin into the chest (points on the upper arm, well in
+        # from the arm and far below the shoulder). Hidden there at rest, they swing out with a raised arm (prone,
+        # crawling) up to 25 cm from the shoulder and draw the torso beside them into a long sliver under the arm; up at
+        # the armpit, where they belong, they stay within 10 cm.
+        inside = np.isin(dom, [L_ARM, R_ARM]) & (np.abs(out[:, 0]) < SHOULDER_X - CHEST_IN) & (out[:, 2] < SHOULDER_Z - ARMPIT_DROP)
+        out[inside, 0] = np.sign(out[inside, 0]) * (SHOULDER_X - CHEST_IN)
+        out[inside, 2] = SHOULDER_Z - ARMPIT_DROP
         # Our rig moves whole parts rigidly, so a triangle across a joint seam must stay with the parent part
         # (body before limb, upper limb before lower): otherwise it flies out with the limb as a shard.
         tp = dom[idx]
