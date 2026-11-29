@@ -2,7 +2,8 @@
 
 - **ID:** AN-08
 - **Revision:** v1.0
-- **Status:** shipped (Patch: Animations 9), in-game verdict pending
+- **Status:** shipped. Patch: Animations 9 (Alpha 0.1.52, mesh fix: sliver gone, but the upper arm's shape changed,
+  rejected) replaced by Patch: Animations 10 (bake fix, mesh as before); verdict on 10 pending
 - **Date:** 2026-11-29
 - **Owner:** animation lane
 - **Base:** main 56f946b (Alpha 0.1.51)
@@ -31,26 +32,28 @@ put it in view.
 
 ## Fix
 
-In the converter, upper-arm points that end up inside the chest (more than `CHEST_IN` 6 cm in from the shoulder line,
-more than `ARMPIT_DROP` 5 cm below it) are moved up to the armpit's apex. Hidden at rest, so standing looks the same;
-the arm's cut now runs round the shoulder within 10.5 cm under the arm (15 cm over it, where the vest strap rides).
+Patch 9 moved the folded points up to the armpit in the converter. The sliver went, but the arm triangles tied to
+those points reshaped the upper arm (player: "arm shape changed"). Patch 10 restores the mesh (the converter's move
+is now opt-in, `MOVE_ARMPIT=1`) and fixes the bake instead: under the shoulder, the torso's side of the cut follows
+the arm only within `pose::ARMPIT_KEEP` (12 cm) of the pivot. The folded points stay in the chest with the torso,
+the arm's skin keeps its own copy, and nothing at rest or walking changes shape. Over the shoulder, where the vest
+strap rides on the arm, all of the cut still follows.
 
 ## Evidence
 
-| Measure | Alpha 0.1.51 | AN-08 |
+| Measure | Alpha 0.1.51 | Patch 10 |
 |---|---|---|
-| Arm cut, farthest from the pivot under the arm | 24.7 / 25.1 cm | 10.5 cm |
-| Crawl armpit band, worst stretch / longest edge | x4.77 / 37.5 cm | x3.62 / 26.1 cm |
+| Crawl armpit band, worst stretch (left / right) | x4.77 (worst side) | x3.56 / x3.62 |
 | Prone armpit band, worst stretch | x3.72 | x3.21 |
-| Inside-out armpit triangles over a crawl cycle | ~800 | ~620 |
-| Upper arm worst stretch (crawl / walk) | under x2 | x1.80 / x1.67 |
+| Upper arm worst stretch (crawl / walk) | under x2 | x1.81 / x1.67 |
+| Mesh | | unchanged (byte for byte) |
 
-Tests: `the_arms_cut_runs_round_the_shoulder` (new; fails on the old mesh at 24.7 cm), `upper_arms_keep_their_shape`
-armpit band limits tightened (prone 3.8 to 3.5, crawl 5.6 to 4.0). Close-ups: `scripts/anim_sheet.py` with
+Tests: `only_the_shoulder_follows_the_arm` (new), `upper_arms_keep_their_shape` armpit limits tightened (prone 3.8
+to 3.5, crawl 5.6 to 4.0; with the fix off it fails at x3.72 and x4.77), `cut_vertices_stay_together_so_no_seam_opens`
+lets go only the folded points (at most two per arm, inside the chest). Close-ups: `scripts/anim_sheet.py` with
 `FOCUS=x,y,z,r` and `STRETCH=2` (magenta: drawn out over twice its standing length).
-
-Watch: walking, a small dark wedge now shows on the inside of the arm seen from the front at chest height.
 
 ## Next action
 
-Player verdict on the crawl and prone arms, and a look at walking arms. Then AN-06.
+Player verdict on Patch 10: armpit still clean crawling and prone, arms back to their old shape walking. Then
+AN-06.

@@ -62,23 +62,24 @@ fn upper_arms_keep_their_shape() {
     assert!(over.is_empty(), "{over:?}");
 }
 
-/// AN-08: each upper arm's cut from the torso runs round the shoulder joint, within 12 cm of its pivot. The converter
-/// had folded the T-pose armpit 21 cm down into the chest (`scripts/glb_figure.py` ARMPIT_DROP); raised overhead
-/// (prone, crawling) the arm hurled those points about half a metre and drew the torso into a sliver under the arm.
+/// AN-08: under the shoulder, only torso skin round the joint follows the arm (within `ARMPIT_KEEP` of the pivot, and its band).
+/// Swinging the model's T-posed arms down had folded two armpit points per arm 21 cm into the chest, on the cut; the
+/// torso there followed a raised arm (prone, crawling) about half a metre and drew a sliver under the arm. Moving those
+/// points in the mesh instead was tried and rejected in game: it reshaped the upper arm.
 #[test]
-fn the_arms_cut_runs_round_the_shoulder() {
+fn only_the_shoulder_follows_the_arm() {
     use glam::Vec3;
     use scalia_render::mesh::{figure, part_of, Part};
-    use scalia_render::pose::{SHOULDER_X, SHOULDER_Z};
+    use scalia_render::pose::{seam_of, ARMPIT_KEEP, SEAM_REACH, SHOULDER_X, SHOULDER_Z};
     let fig = figure();
     for (arm, x) in [(Part::LeftArm, -SHOULDER_X), (Part::RightArm, SHOULDER_X)] {
-        let at = |q: Part| -> Vec<Vec3> { fig.vertices.iter().filter(|v| part_of(v.color) == q).map(|v| Vec3::from(v.pos)).collect() };
-        let (a, t) = (at(arm), at(Part::Torso));
         let pivot = Vec3::new(x, 0.0, SHOULDER_Z);
-        let cut: Vec<Vec3> = a.iter().filter(|p| t.iter().any(|q| q.distance(**p) < 1e-4)).copied().collect();
-        let far = |below: bool| cut.iter().filter(|p| !below || p.z < SHOULDER_Z).map(|p| p.distance(pivot)).fold(0.0f32, f32::max);
-        // Under the shoulder (the armpit) within 12 cm; over it the plate carrier's strap rides on the arm, to 16.
-        assert!(!cut.is_empty() && far(true) < 0.12, "{arm:?}: the cut reaches {:.3} m from the shoulder under the arm", far(true));
-        assert!(far(false) < 0.16, "{arm:?}: the cut reaches {:.3} m from the shoulder", far(false));
+        let far = fig
+            .vertices
+            .iter()
+            .filter(|v| part_of(v.color) == Part::Torso && v.pos[2] < SHOULDER_Z && seam_of(v.color).is_some_and(|(o, _)| o == arm))
+            .map(|v| Vec3::from(v.pos).distance(pivot))
+            .fold(0.0f32, f32::max);
+        assert!(far > 0.0 && far < ARMPIT_KEEP + SEAM_REACH[5], "{arm:?}: torso skin {far:.3} m from the shoulder follows the arm");
     }
 }

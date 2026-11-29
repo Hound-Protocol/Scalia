@@ -1005,8 +1005,19 @@ fn seam_poses() -> Vec<(String, PoseParams)> {
 fn cut_vertices_stay_together_so_no_seam_opens() {
     let shared = shared_vertices();
     assert!(shared.len() > 50, "only {} shared vertices: the weld failed", shared.len());
+    // AN-08: the armpit points the model's arms folded into the chest (under the shoulder, beyond ARMPIT_KEEP) are let
+    // go: the arm's skin keeps them, the torso's stays in the chest. Only a couple per arm, all inside the chest.
+    use scalia_render::pose::{ARMPIT_KEEP, SHOULDER_X, SHOULDER_Z};
+    let folded = |at: &Vec3, codes: &[f32]| {
+        let parts: Vec<Part> = codes.iter().map(|&c| part_of(c)).collect();
+        let pivot = Vec3::new(at.x.signum() * SHOULDER_X, 0.0, SHOULDER_Z);
+        parts.contains(&Part::Torso) && parts.iter().any(|p| matches!(p, Part::LeftArm | Part::RightArm)) && at.z < SHOULDER_Z && at.distance(pivot) >= ARMPIT_KEEP
+    };
+    let let_go: Vec<&Vec3> = shared.iter().filter(|(at, c)| folded(at, c)).map(|(at, _)| at).collect();
+    assert!(let_go.len() <= 4, "{} armpit points let go: {let_go:?}", let_go.len());
+    assert!(let_go.iter().all(|at| at.x.abs() < SHOULDER_X - 0.06), "an armpit point let go is not inside the chest: {let_go:?}");
     for (name, pp) in seam_poses() {
-        for (at, codes) in &shared {
+        for (at, codes) in shared.iter().filter(|(at, c)| !folded(at, c)) {
             let posed: Vec<Vec3> = codes.iter().map(|&c| pose_mesh_vertex(*at, c, &pp)).collect();
             let gap = posed.iter().flat_map(|a| posed.iter().map(move |b| a.distance(*b))).fold(0.0f32, f32::max);
             let parts: Vec<Part> = codes.iter().map(|&c| part_of(c)).collect();

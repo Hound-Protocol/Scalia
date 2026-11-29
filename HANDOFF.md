@@ -4,6 +4,12 @@ Start at the [README](README.md) for all workstreams and [CONTRIBUTING.md](CONTR
 
 Last updated: 2026-11-26 (Patch: Animations 6).
 
+## Patch: Animations 10 (2026-11-29): AN-08 armpit, done in the bake
+
+- Patch 9 verdicts: armpit glitch gone, but the upper arm's shape changed. Mesh restored; the fix is now
+  `pose::ARMPIT_KEEP` in `bake_seams` (the torso follows the arm only round the shoulder). The converter's move is
+  opt-in (`MOVE_ARMPIT=1`), not used.
+
 ## Patch: Animations 9 (2026-11-29): AN-08 armpit
 
 - The converter had folded the armpit skin 21 cm into the chest; a raised arm drew it into a sliver. Fixed in

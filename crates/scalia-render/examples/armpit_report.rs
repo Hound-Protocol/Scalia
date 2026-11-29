@@ -24,12 +24,13 @@ fn main() {
             let Some(s) = t.iter().find_map(|v| side(v.color)) else { continue };
             let rest: Vec<Vec3> = t.iter().map(|v| Vec3::from(v.pos)).collect();
             let posed: Vec<Vec3> = t.iter().map(|v| pose_mesh_vertex(Vec3::from(v.pos), v.color, &pp)).collect();
-            if s == 0 && k == 19 && std::env::var("TOP").is_ok() {
+            if std::env::var("TOP").is_ok() {
                 let d = (0..3).map(|i| posed[i].distance(posed[(i + 1) % 3])).fold(0.0f32, f32::max);
-                if d > 0.15 {
+                let ratio = (0..3).map(|i| posed[i].distance(posed[(i + 1) % 3]) / rest[i].distance(rest[(i + 1) % 3]).max(0.01)).fold(0.0f32, f32::max);
+                if ratio > 3.5 {
                     let c = (rest[0] + rest[1] + rest[2]) / 3.0 - Vec3::new(-0.238, 0.0, 1.40);
                     let ws: Vec<String> = t.iter().map(|v| format!("{:.2}", seam_of(v.color).map_or(0.0, |x| x.1))).collect();
-                    eprintln!("long {:.1} cm: palette {} rest from pivot out {:+.3} fwd {:+.3} up {:+.3} w {}", d * 100.0, (t[0].color.floor() as i32).rem_euclid(32), -c.x, c.y, c.z, ws.join(","));
+                    eprintln!("phase {k} side {s} x{ratio:.2} long {:.1} cm: palette {} rest from pivot out {:+.3} fwd {:+.3} up {:+.3} w {}", d * 100.0, (t[0].color.floor() as i32).rem_euclid(32), -c.x, c.y, c.z, ws.join(","));
                 }
             }
             let rigid: Vec<Vec3> = rest.iter().map(|v| pose_rigid(*v, Part::Torso, &pp)).collect();
