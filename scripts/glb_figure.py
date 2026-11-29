@@ -36,6 +36,9 @@ RIFLE_CELL = 0.02  # vertex clustering cell for the rifle (m)
 ARM_ON = float(os.environ.get('ARM_ON', '0.5'))
 # How far in from the shoulder line a point is inside the chest, not on the arm (m, env CHEST_IN).
 CHEST_IN = float(os.environ.get('CHEST_IN', '0.06'))
+# AN-08 (rejected in game: it reshaped the upper arm): move the folded armpit points up (env MOVE_ARMPIT=1). The
+# shipped fix is in pose.rs `bake_seams` instead (ARMPIT_KEEP).
+MOVE_ARMPIT = os.environ.get('MOVE_ARMPIT') == '1'
 # How far below the shoulder the armpit's apex is (m).
 ARMPIT_DROP = float(os.environ.get('ARMPIT_DROP', '0.05'))
 
@@ -244,7 +247,7 @@ def convert(path):
         # from the arm and far below the shoulder). Hidden there at rest, they swing out with a raised arm (prone,
         # crawling) up to 25 cm from the shoulder and draw the torso beside them into a long sliver under the arm; up at
         # the armpit, where they belong, they stay within 10 cm.
-        inside = np.isin(dom, [L_ARM, R_ARM]) & (np.abs(out[:, 0]) < SHOULDER_X - CHEST_IN) & (out[:, 2] < SHOULDER_Z - ARMPIT_DROP)
+        inside = np.isin(dom, [L_ARM, R_ARM]) & (np.abs(out[:, 0]) < SHOULDER_X - CHEST_IN) & (out[:, 2] < SHOULDER_Z - ARMPIT_DROP) & MOVE_ARMPIT
         out[inside, 0] = np.sign(out[inside, 0]) * (SHOULDER_X - CHEST_IN)
         out[inside, 2] = SHOULDER_Z - ARMPIT_DROP
         # Our rig moves whole parts rigidly, so a triangle across a joint seam must stay with the parent part

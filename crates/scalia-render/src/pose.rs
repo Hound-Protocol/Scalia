@@ -1916,6 +1916,12 @@ pub const SEAM_SCALE: f32 = 4096.0;
 /// runs down the armpit, far from the pivot, so a shared turn drags the upper arm into a wedge once the arm swings
 /// overhead (the crawl); taken whole, the arm keeps its shape and the narrow band of torso beside it opens instead.
 pub const SHOULDER_SPLIT: f32 = 1.0;
+/// AN-08: how far from the shoulder pivot, under it, the torso's side of the shoulder cut follows the arm (m; over
+/// the shoulder, where the plate carrier's strap rides on the arm, all of it does). Swinging the
+/// model's T-posed arms down folded two armpit points per arm 21 cm into the chest, on the cut; the torso there
+/// followed a raised arm (prone, crawling) about half a metre and stretched into a sliver under the arm. Beyond this
+/// the torso keeps to the chest (those triangles lie inside it) and only the arm's own skin moves.
+pub const ARMPIT_KEEP: f32 = 0.12;
 pub const SEAM_REACH: [f32; 7] = [0.045, 0.07, 0.08, 0.06, 0.06, 0.07, 0.05];
 
 /// The joint pivot (rest pose) between two parts, and which `SEAM_REACH` applies; None if they share no joint.
@@ -1994,7 +2000,13 @@ pub fn bake_seams(vertices: &mut [crate::mesh::Vertex]) {
                 // The shoulder cut follows the arm (SHOULDER_SPLIT), as the crotch follows the pelvis.
                 match (arm(*a), arm(*b)) {
                     (true, false) if *b == Part::Torso => take(near(set, at) / SEAM_REACH[5], *b, 1.0 - SHOULDER_SPLIT),
-                    (false, true) if *a == Part::Torso => take(near(set, at) / SEAM_REACH[5], *b, SHOULDER_SPLIT),
+                    // AN-08: the torso follows the arm only round the shoulder itself (ARMPIT_KEEP): the armpit skin the
+                    // model's arms folded into the chest stays there.
+                    (false, true) if *a == Part::Torso => {
+                        let pivot = seam_joint(*a, *b).unwrap().0;
+                        let round: Vec<Vec3> = set.iter().copied().filter(|c| c.z >= pivot.z || c.distance(pivot) < ARMPIT_KEEP).collect();
+                        take(near(&round, at) / SEAM_REACH[5], *b, SHOULDER_SPLIT)
+                    }
                     _ => take(near(set, at) / SEAM_REACH[seam_joint(*a, *b).unwrap().1], *b, 0.5),
                 }
             }
