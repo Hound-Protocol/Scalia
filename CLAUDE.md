@@ -8,8 +8,11 @@ Read [HANDOFF.md](HANDOFF.md) and the work order for your lane before exploring.
   `mind.rs` (each soldier's goals), `leader.rs` (squad drills), `tactics.rs` (cover map).
 - `crates/scalia-render`: `pose.rs` (procedural poses), mirrored by hand in `wgsl/common.wgsl`; parity tests keep
   them equal. `gpu.rs` renderer.
-- `crates/scalia-wasm`: `viewer.rs` (the app; very large: outline it or grep, don't read it whole), `anim.rs` (the one
-  animation library every figure uses), `assault.rs` (battle to instances), `motion.rs`, `effects.rs`.
+- `crates/scalia-client`: the game client, platform neutral (NE-01): `viewer.rs` (the app; very large: outline it or
+  grep, don't read it whole), `anim.rs` (the one animation library every figure uses), `assault.rs` (battle to
+  instances), `motion.rs`, `effects.rs`.
+- `crates/scalia-wasm`: browser bindings (re-exports the client's `Viewer`; blueprint, planet, sim exports).
+- `crates/scalia-desktop`: the native host (NE-01b on): winit window, wgpu on Vulkan.
 - `web/`: `game.js` (page logic), `menu.js` (menu and intro), `audio.js`, `console.js`.
 
 ## Checks

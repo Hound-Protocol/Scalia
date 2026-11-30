@@ -3,7 +3,7 @@
 Short state of play for whoever picks up AI or animation work next. The repo is `Hound-Protocol/Scalia` (live at hound-protocol.github.io/Scalia). The work order is `docs/handoff/work-order-v2.md` (also `claude/scalia-work-order-v2.md` in the claude.ai project); the AI design is `claude/scalia-ai-design.md`; the AI audit from 14 Nov is `claude/scalia-ai-audit-2026-11-14.md`.
 
 ## Animation: how it works now
-- **One library for every figure:** `crates/scalia-wasm/src/anim.rs` (commit 6f3eee6).
+- **One library for every figure:** `crates/scalia-client/src/anim.rs` (commit 6f3eee6).
   - The commander (`viewer.rs` `update_commander`) and every soldier, ours and the enemy's (`assault.rs` `instances` via `drive_of`), each own an `Animator`.
   - The controller fills a `Drive`:
     - real velocity, and the velocity he is trying for (used for skids);

@@ -15,6 +15,7 @@ Start with [../README.md](../README.md), [../CONTRIBUTING.md](../CONTRIBUTING.md
 | [work-orders/AN-07-crawl-grip-and-surge.md](work-orders/AN-07-crawl-grip-and-surge.md) | done | The crawl grips the ground and surges |
 | [work-orders/AN-08-armpit.md](work-orders/AN-08-armpit.md) | done | No sliver under a raised arm |
 | [work-orders/AN-09-rifle-arm-vest.md](work-orders/AN-09-rifle-arm-vest.md) | current | The rifle arm out of the vest |
+| [work-orders/NE-01-native-engine.md](work-orders/NE-01-native-engine.md) | proposed | Native desktop build on our own engine |
 
 ## Animation
 

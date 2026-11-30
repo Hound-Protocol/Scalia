@@ -17,7 +17,7 @@ For humans and coding agents, the path is the same:
 
 | Workstream | Start with | Code entry point |
 | --- | --- | --- |
-| Animation and rig | [Animation Codex](docs/animation-codex.md), [animation work orders](docs/handoff/work-orders-ai-animation.md), [current handoff](HANDOFF.md) | [Animator](crates/scalia-wasm/src/anim.rs), [Rust pose rig](crates/scalia-render/src/pose.rs), [WGSL mirror](crates/scalia-render/src/wgsl/common.wgsl) |
+| Animation and rig | [Animation Codex](docs/animation-codex.md), [animation work orders](docs/handoff/work-orders-ai-animation.md), [current handoff](HANDOFF.md) | [Animator](crates/scalia-client/src/anim.rs), [Rust pose rig](crates/scalia-render/src/pose.rs), [WGSL mirror](crates/scalia-render/src/wgsl/common.wgsl) |
 | Tactical AI and command | [Titan behaviour roadmap](docs/titan/AI_BEHAVIOUR_ROADMAP.md), [Titan system](docs/titan/TITAN_SYSTEM.md), [AI and animation handoff](docs/handoff/ai-animation.md) | [scalia-ai](crates/scalia-ai), [scalia-core](crates/scalia-core) |
 | Pack Engine and performance | [Pack Engine roadmap](docs/pack-engine-roadmap.md), [performance work orders](docs/work-orders/performance-workorders.md) | [scalia-core](crates/scalia-core), [scalia-render](crates/scalia-render), [scalia-bench](crates/scalia-bench) |
 | Auralis audio | [Auralis architecture](docs/auralis-audio-engine.md), [audio work orders](docs/work-orders/auralis-audio-workorders.md) | [scalia-audio](crates/scalia-audio), [browser audio graph](web/audio.js) |

@@ -6,7 +6,7 @@ Applies to: Soldiers, Hostile Forces, Commander, Boarding Crew, and Ship/Vehicle
 
 ## 1. Architecture and Rig Principles
 
-Scalia renders thousands of soldiers across galactic, orbital, and planetary engagements using a unified procedural rig (`crates/scalia-render/src/pose.rs`) mirrored in WGSL (`crates/scalia-render/src/wgsl/common.wgsl`) and driven by a single per-figure state machine (`crates/scalia-wasm/src/anim.rs`).
+Scalia renders thousands of soldiers across galactic, orbital, and planetary engagements using a unified procedural rig (`crates/scalia-render/src/pose.rs`) mirrored in WGSL (`crates/scalia-render/src/wgsl/common.wgsl`) and driven by a single per-figure state machine (`crates/scalia-client/src/anim.rs`).
 
 - **Single Shared Rig:** Allies, enemies, and the commander share the same `Animator` pipeline (`Drive -> Frame -> 12-float instance record`). Role differences come from controller inputs (`Drive`), weapon class, equipment, and tactical state.
 - **Shader-Side Evaluation:** Skeletal transforms, procedural gaits, two-bone IK (`crouch_gait`), left-hand handguard IK (`grip`), upper/lower body layering (`pack_layer`), recoil kicks (`pack_kick`), and near-miss flinches (`pack_flinch`) execute in the vertex shader so battle scale stays O(1) on the CPU.

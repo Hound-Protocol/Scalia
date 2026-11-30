@@ -1,0 +1,19 @@
+[package]
+name = "scalia-client"
+version = "0.1.0"
+edition = "2021"
+description = "The Scalia game client, platform neutral: the viewer, animation, the assault, effects. Hosted by scalia-wasm (browser) and scalia-desktop (native)."
+
+[dependencies]
+scalia-core = { path = "../scalia-core" }
+scalia-world = { path = "../scalia-world" }
+scalia-ai = { path = "../scalia-ai" }
+scalia-audio = { path = "../scalia-audio" }
+scalia-blueprint = { path = "../scalia-blueprint" }
+scalia-render = { path = "../scalia-render" }
+glam = "0.34"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["HtmlCanvasElement"] }
