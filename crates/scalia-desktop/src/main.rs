@@ -6,8 +6,8 @@
 //! (left with right), the wheel zooms; G slings the rifle, C and X crouch and lie down, E uses, K starts the training
 //! assault, F follows, T day speed, N army, P stance, Space launches, O outline, F2 resolution; with `--debug` 1 to 4
 //! change scene. Esc quits. With the `gamepad` feature: left stick walks (pressed sprints), right stick turns the
-//! camera, left trigger aims, right trigger fires. Menus, the HUD and sound come in NE-01d and NE-01e; messages show in
-//! the title bar until then.
+//! camera, left trigger aims, right trigger fires. The status line, messages and selection box draw over the picture
+//! (NE-01d, `scalia_render::ui`); menus and the rest of the HUD follow, sound in NE-01e.
 //!
 //! `--frames N` draws N frames and exits (smoke tests); `--size WxH` sets the window size; `--debug` the scene keys.
 
@@ -16,6 +16,7 @@ use std::time::Instant;
 
 use scalia_client::controls::{Button, Controls, Pad};
 use scalia_client::viewer::{start_native, Viewer};
+use scalia_render::ui::Ui;
 use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;
 use winit::event::{ElementState, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
@@ -75,6 +76,43 @@ struct Game {
     height: u32,
     #[cfg(feature = "gamepad")]
     pads: Option<gilrs::Gilrs>,
+    ui: Ui,
+}
+
+/// Overlay text scale: 8 px letters doubled at 720 rows, tripled at 1080.
+fn text_scale(height: u32) -> f32 {
+    (height as f32 / 360.0).round().max(1.0)
+}
+
+const INK: [f32; 4] = [0.92, 0.93, 0.88, 1.0];
+const SHADE: [f32; 4] = [0.04, 0.05, 0.05, 0.62];
+const MARK: [f32; 4] = [0.55, 0.95, 0.55, 0.9];
+
+/// The native HUD so far (NE-01d): the status line along the top, a message panel under it, the selection box.
+fn hud(ui: &mut Ui, size: (u32, u32), status: &str, note: Option<&str>, sel: Option<(f64, f64, f64, f64)>) {
+    ui.clear();
+    let k = text_scale(size.1);
+    let (w, line) = (size.0 as f32, 8.0 * k);
+    let pad = (line * 0.4).round();
+    // Clip the status to the window: as many letters as fit.
+    let fit = ((w - 2.0 * pad) / line).max(0.0) as usize;
+    let shown: String = status.chars().take(fit).collect();
+    ui.rect(0.0, 0.0, w, line + 2.0 * pad, SHADE);
+    ui.text(pad, pad, k, &shown, INK);
+    if let Some(m) = note {
+        let tw = Ui::text_width(m, k).min(w - 4.0 * pad);
+        let (x, y) = (((w - tw) / 2.0 - pad).round(), line + 4.0 * pad);
+        ui.rect(x, y, tw + 2.0 * pad, line + 2.0 * pad, SHADE);
+        let fit = (tw / line) as usize;
+        ui.text(x + pad, y + pad, k, &m.chars().take(fit).collect::<String>(), INK);
+    }
+    if let Some((x0, y0, x1, y1)) = sel {
+        let (x, y) = (x0.min(x1) as f32, y0.min(y1) as f32);
+        let (bw, bh) = ((x1 - x0).abs() as f32, (y1 - y0).abs() as f32);
+        if bw >= 2.0 && bh >= 2.0 {
+            ui.frame(x, y, bw, bh, (k / 2.0).max(1.0), MARK);
+        }
+    }
 }
 
 impl Game {
@@ -94,6 +132,7 @@ impl Game {
             height: 1,
             #[cfg(feature = "gamepad")]
             pads: gilrs::Gilrs::new().ok(),
+            ui: Ui::new(),
         }
     }
 
@@ -147,7 +186,11 @@ impl Game {
         let pad = self.pad();
         let ms = self.ms();
         let height = self.height as f64;
+        let note = self.note.as_ref().filter(|(_, until)| ms < *until).map(|(m, _)| m.clone());
+        let size = self.window.as_ref().map_or((1, 1), |w| (w.inner_size().width, w.inner_size().height));
+        hud(&mut self.ui, size, &self.status, note.as_deref(), self.controls.selection_box());
         let Some(v) = self.viewer.as_mut() else { return };
+        v.set_ui(self.ui.verts());
         self.controls.tick(v, dt, height, pad);
         match v.frame(ms) {
             Ok(line) => {
@@ -307,5 +350,36 @@ fn main() {
     let mut game = Game::new(options());
     if let Err(e) = event_loop.run_app(&mut game) {
         eprintln!("event loop: {e}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use scalia_render::ui::FLOATS;
+
+    fn quads(u: &Ui) -> usize {
+        u.verts().len() / FLOATS / 6
+    }
+
+    #[test]
+    fn the_status_line_is_clipped_to_the_window() {
+        let mut u = Ui::new();
+        hud(&mut u, (200, 720), &"x".repeat(100), None, None);
+        // 16 px letters, 6 px padding each side: 11 letters fit, plus the strip behind them.
+        assert_eq!(quads(&u), 1 + 11);
+        assert!(u.verts().chunks(FLOATS).all(|v| v[0] <= 200.0));
+    }
+
+    #[test]
+    fn a_message_gets_its_panel_and_a_drag_its_outline() {
+        let mut bare = Ui::new();
+        hud(&mut bare, (1280, 720), "ok", None, None);
+        let mut u = Ui::new();
+        hud(&mut u, (1280, 720), "ok", Some("Hi"), Some((10.0, 10.0, 60.0, 40.0)));
+        assert_eq!(quads(&u) - quads(&bare), 1 + 2 + 4);
+        let mut tiny = Ui::new();
+        hud(&mut tiny, (1280, 720), "ok", None, Some((10.0, 10.0, 11.0, 40.0)));
+        assert_eq!(quads(&tiny), quads(&bare), "a click is not a box");
     }
 }

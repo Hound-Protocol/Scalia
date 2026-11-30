@@ -447,6 +447,11 @@ pub async fn start_native(target: impl Into<scalia_render::SurfaceTarget<'static
 }
 
 impl Viewer {
+    /// NE-01d: the screen overlay (scalia_render::ui vertices, screen pixels) drawn over every following frame.
+    pub fn set_ui(&mut self, verts: &[f32]) {
+        self.gpu.set_ui(verts);
+    }
+
     /// The viewer's starting state on a ready GPU, whatever hosts it.
     fn with_gpu(gpu: Gpu, size: (u32, u32)) -> Viewer {
     let mut v = Viewer {

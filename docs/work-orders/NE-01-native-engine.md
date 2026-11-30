@@ -112,6 +112,16 @@ Found and fixed: winit reports a key already down when the window gains focus as
 K twice. Synthetic presses now only mark the key held. Not yet: the selection box is not drawn (NE-01d UI); keys that
 open UI (Tab tablet, Q inventory, H and R field checks, U, L frame cap, F3 perf) wait for NE-01d.
 
+NE-01d, first part (Engine 4): `scalia_render::ui` builds screen-pixel quads and 8x8 text from a glyph atlas (font8x8,
+128 ASCII letters); `ui.wgsl` draws them with alpha over the upscale pass on the main surface (the tablet's second
+surface has none). `Gpu::set_ui` / `Viewer::set_ui` take the vertices. The desktop host draws its status line, messages
+(a 2.5 s panel under the status line) and the selection box outline. Tests: 5 in `tests/ui.rs` (atlas bit for bit,
+panel, outline, text advance and atlas cell, non-ASCII as '?'), `ui` in the shader validation, 2 HUD tests in the
+desktop host. Under Xvfb and lavapipe the status line draws readable at 16 px letters (one 960x540 frame checked).
+Found and fixed: the native surface defaulted to an sRGB format, encoding the browser-tuned colours a second time
+(washed out); the plain format is now taken when the surface offers it (lavapipe: Bgra8Unorm). Not yet: menus, HUD
+panels, tablet, inventory, console, and the page on `controls`.
+
 ## Files and entry points
 
 - `crates/scalia-client/src/viewer.rs` (`Viewer`, `start_viewer`), `lib.rs` (`Sim`, `Flight`, blueprint and planet
@@ -122,5 +132,5 @@ open UI (Tab tablet, Q inventory, H and R field checks, U, L frame cap, F3 perf)
 
 ## Next action
 
-Player check of the native build on the dev machine (frame rate, look, controls). Then NE-01d: the UI (text and
-panels drawn by scalia-render; HUD, menus, tablet, inventory, console), with the page moving onto `controls`.
+Player check of the native build on the dev machine (frame rate, look, controls, colours after the sRGB fix). Then the
+rest of NE-01d: HUD panels, menus, tablet, inventory and console on `scalia_render::ui`, the page moving onto `controls`.
