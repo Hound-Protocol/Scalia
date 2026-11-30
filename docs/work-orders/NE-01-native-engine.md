@@ -2,7 +2,7 @@
 
 - **ID:** NE-01
 - **Revision:** v1.0
-- **Status:** in progress (NE-01a shipped in Patch: Engine 1)
+- **Status:** in progress (NE-01a Patch: Engine 1; NE-01b Patch: Engine 2)
 - **Date:** 2026-11-30
 - **Owner:** engine lane
 - **Base:** main 574d3c5 (Alpha 0.1.55)
@@ -92,6 +92,13 @@ Found: `viewer` was compiled only for wasm, so its tests never ran. Natively 75 
 the shipped code (the listener height is never used) and are marked ignored with that reason, to fix with NE-01e
 (audio).
 
+NE-01b (Patch: Engine 2): `crates/scalia-desktop` (binary `scalia`): a winit window, `start_native` on it, the ground
+scene at full resolution, resize and pixel scale as the browser, WASD and Shift/Alt commander moves, `,` `.` camera
+turns, Esc quits, the status line in the title bar; `--frames N` and `--size WxH` for smoke tests. `scalia-render` gains
+the Vulkan, DX12 and Metal backends natively (WebGPU only on wasm). Verified headless on Mesa's software Vulkan
+(lavapipe) under Xvfb: 120 frames drawn, the ground scene with all 26 soldiers, picture checked against the browser's
+(base, road, shadows, grass). Frame rate on real hardware still to measure (the dev machine).
+
 ## Files and entry points
 
 - `crates/scalia-client/src/viewer.rs` (`Viewer`, `start_viewer`), `lib.rs` (`Sim`, `Flight`, blueprint and planet
@@ -102,4 +109,5 @@ the shipped code (the listener height is never used) and are marked ignored with
 
 ## Next action
 
-NE-01b: `scalia-desktop` (winit window, wgpu on Vulkan) running `start_native` and `frame`.
+Player check of the native build on the dev machine (frame rate, look). Then NE-01c: mouse (select, box select,
+orders, camera), the remaining keys and gamepads, one input-action map shared with the web page.

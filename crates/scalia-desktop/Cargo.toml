@@ -1,0 +1,14 @@
+[package]
+name = "scalia-desktop"
+version = "0.1.0"
+edition = "2021"
+description = "Scalia as a native desktop game (NE-01): a window and its event loop hosting scalia-client, the GPU through Vulkan."
+
+[[bin]]
+name = "scalia"
+path = "src/main.rs"
+
+[dependencies]
+pollster = "1.0.3"
+scalia-client = { path = "../scalia-client" }
+winit = "0.30.13"

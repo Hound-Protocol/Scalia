@@ -53,3 +53,17 @@ bash scripts/check.sh
 ```
 
 The wrapper runs [the canonical verification suite](scripts/verify.sh) and writes its full log to `/tmp/verify.log`. For CI or deployment issues, start with [Verify](.github/workflows/verify.yml) or [Pages](.github/workflows/pages.yml).
+
+## Play natively (desktop)
+
+The native build (work order [NE-01](docs/work-orders/NE-01-native-engine.md)) runs the same game client in a window,
+drawing through Vulkan (DX12 on Windows, Metal on macOS). It needs a GPU driver with Vulkan; on Linux check with
+`vulkaninfo --summary`.
+
+```bash
+cargo run --release -p scalia-desktop            # 1280x720 window
+cargo run --release -p scalia-desktop -- --size 1920x1080
+```
+
+WASD walks the commander (Shift sprints), `,` and `.` turn the camera, Esc quits. Mouse, gamepad, menus and sound
+follow in NE-01c to NE-01e.
