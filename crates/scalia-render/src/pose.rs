@@ -1852,16 +1852,17 @@ pub enum Carry {
 
 pub fn carry(p: &mut PoseParams, c: Carry) {
     let (shoulder, elbow, reach, abduct, rifle, rifle_yaw) = match c {
-        // Solved by examples/carry_ik: right hand on the pistol grip on the right side of the chest, the rifle
+        // Solved by examples/carry_ik; AN-09: then the rifle arm moved the least that keeps it out of the vest (against
+        // the torso mesh) with the rifle still held as the tests require (`examples/arm_mesh_clip solve`). Right hand on the pistol grip on the right side of the chest, the rifle
         // turned across the body (stock out to the right shoulder, muzzle to the left), left hand reaching
         // across to the handguard, elbows bent and out to the side, arms clear of the torso.
-        Carry::SafeHang => ([0.42, -0.44], [0.44, 2.01], [0.54, 1.22], [0.12, 0.57], -0.85, 0.90),
-        Carry::LowReady => ([0.55, -0.09], [0.73, 1.92], [0.13, 0.87], [-0.04, 0.53], -0.50, 0.74),
-        Carry::Collapsed => ([0.48, -0.39], [0.42, 1.96], [0.17, 1.24], [-0.11, 0.63], -0.75, 0.81),
+        Carry::SafeHang => ([0.42, -0.576], [0.44, 2.086], [0.54, 1.124], [0.12, 0.575], -0.934, 0.899),
+        Carry::LowReady => ([0.55, -0.01], [0.73, 1.76], [0.13, 0.905], [-0.04, 0.60], -0.62, 0.89),
+        Carry::Collapsed => ([0.48, -0.467], [0.42, 2.006], [0.17, 1.246], [-0.11, 0.717], -0.766, 0.922),
         Carry::HighReady => ([1.21, 0.12], [0.95, 1.76], [0.43, 0.57], [0.18, 0.51], 0.85, 0.41),
         Carry::Rush => ([0.97, 0.13], [0.52, 1.86], [0.24, 0.80], [0.22, 0.69], -0.20, 0.58),
         Carry::ReadyUp => ([1.13, 0.31], [0.51, 1.84], [0.14, 0.58], [-0.03, 0.50], 0.00, 0.55),
-        Carry::LowReadyFwd => ([0.65, -0.13], [0.45, 1.95], [0.36, 0.70], [0.14, 0.34], -0.60, 0.70),
+        Carry::LowReadyFwd => ([0.65, 0.011], [0.45, 1.904], [0.36, 0.578], [0.14, 0.368], -0.623, 0.75),
     };
     p.shoulder = shoulder;
     p.elbow = elbow;
