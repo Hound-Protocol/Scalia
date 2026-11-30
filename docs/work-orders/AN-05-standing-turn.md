@@ -36,8 +36,8 @@ Out:
 
 ## Files and entry points
 
-- `crates/scalia-wasm/src/anim.rs`: `steer`, the rifle-first lag, `catching`, `shuffling`, `dir`.
-- `crates/scalia-wasm/src/assault.rs`: how battle facing reaches `Drive::face`.
+- `crates/scalia-client/src/anim.rs`: `steer`, the rifle-first lag, `catching`, `shuffling`, `dir`.
+- `crates/scalia-client/src/assault.rs`: how battle facing reaches `Drive::face`.
 - `crates/scalia-render/src/pose.rs` and `wgsl/common.wgsl`: the step-round pose (feet lifted and placed in turn).
 
 ## Work items

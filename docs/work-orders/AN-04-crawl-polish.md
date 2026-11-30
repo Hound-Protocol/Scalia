@@ -50,7 +50,7 @@ Out:
   example after any change.
 - `crates/scalia-render/src/pose.rs`: `blend`, `CRAWL_STRIDE`, `RIFLE_PITCH`, `RIFLE_ROLL`, and `SHOULDER_SPLIT`. Mirror
   every change in `crates/scalia-render/src/wgsl/common.wgsl`; `tests/wgsl_parity.rs` must stay green.
-- `crates/scalia-wasm/src/anim.rs`: the start and stop timing (the stroke phase at which a transition starts or finishes).
+- `crates/scalia-client/src/anim.rs`: the start and stop timing (the stroke phase at which a transition starts or finishes).
 - `crates/scalia-render/tests/crawl.rs`, `tests/arms.rs`: tests for each change (see Acceptance).
 
 ## Work items

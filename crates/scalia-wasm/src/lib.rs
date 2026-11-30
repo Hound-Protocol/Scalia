@@ -10,29 +10,10 @@ use scalia_core::time::WorldMs;
 use scalia_core::world::World;
 use wasm_bindgen::prelude::*;
 
-pub mod anim;
-pub mod assault;
-pub mod effects;
-pub mod motion;
-pub mod puppet;
+// The game client lives in scalia-client (NE-01); on wasm its viewer is exported to JavaScript from there.
 #[cfg(target_arch = "wasm32")]
-pub mod viewer;
-pub mod ground;
-pub mod hints;
-
-fn json_str(s: &str) -> String {
-    let mut o = String::from("\"");
-    for c in s.chars() {
-        match c {
-            '"' => o.push_str("\\\""),
-            '\\' => o.push_str("\\\\"),
-            c if (c as u32) < 0x20 => o.push(' '),
-            c => o.push(c),
-        }
-    }
-    o.push('"');
-    o
-}
+pub use scalia_client::viewer::{start_viewer, Viewer};
+use scalia_client::json_str;
 
 /// Parse and validate blueprint text, then draw its top-down SVG.
 #[wasm_bindgen]
