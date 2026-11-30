@@ -2,6 +2,11 @@
 resolver = "2"
 members = ["crates/*"]
 
+# Dependencies (wgpu with its native backends, winit, naga, ...) without debug info in debug builds: each test and
+# example binary links them, and their debug info filled the build disk (NE-01b). Our own crates keep full debug info.
+[profile.dev.package."*"]
+debug = false
+
 [profile.release]
 opt-level = 3
 codegen-units = 1
