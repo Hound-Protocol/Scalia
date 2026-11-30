@@ -4,6 +4,12 @@ Start at the [README](README.md) for all workstreams and [CONTRIBUTING.md](CONTR
 
 Last updated: 2026-11-26 (Patch: Animations 6).
 
+## Patch: Animations 11 (2026-11-30): AN-09 rifle arm out of the vest
+
+- Patch 10 verdicts: arms normal, armpit clean. The carries were re-solved for the rifle arm against the torso mesh
+  (`contact::TorsoMesh`, `examples/arm_mesh_clip solve`) with the hold kept: stand 3.3 to 1.0 cm, sprint 3.3 to 1.8,
+  run to 0.8, walk/crouch/reload clear. A rifle-hand wrist joint would clear the rest.
+
 ## Patch: Animations 10 (2026-11-29): AN-08 armpit, done in the bake
 
 - Patch 9 verdicts: armpit glitch gone, but the upper arm's shape changed. Mesh restored; the fix is now

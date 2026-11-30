@@ -146,3 +146,70 @@ pub fn contact_stats(pose: Pose, dir: f32, n: usize) -> ContactStats {
     }
     out
 }
+
+/// AN-09: the torso as its own triangles, for how deep a point really sinks into it (the fitted ellipses of `Body`
+/// bulge at the vest's pouches and jump between slices). A point is inside when the triangles wind round it
+/// (generalised winding number over a half); its depth is the distance to the nearest triangle. Slow: for tests and
+/// tools.
+pub struct TorsoMesh {
+    tris: Vec<[Vec3; 3]>,
+}
+
+impl TorsoMesh {
+    pub fn new() -> TorsoMesh {
+        let f = crate::mesh::figure();
+        let tris = f.vertices.chunks(3).filter(|t| part_of(t[0].color) == Part::Torso).map(|t| [0, 1, 2].map(|i| Vec3::from(t[i].pos))).collect();
+        TorsoMesh { tris }
+    }
+    fn winding(&self, q: Vec3) -> f32 {
+        let mut w = 0.0;
+        for t in &self.tris {
+            let (a, b, c) = (t[0] - q, t[1] - q, t[2] - q);
+            let (la, lb, lc) = (a.length(), b.length(), c.length());
+            let num = a.dot(b.cross(c));
+            let den = la * lb * lc + a.dot(b) * lc + b.dot(c) * la + c.dot(a) * lb;
+            w += 2.0 * num.atan2(den);
+        }
+        w / (4.0 * std::f32::consts::PI)
+    }
+    fn distance(&self, q: Vec3) -> f32 {
+        self.tris.iter().map(|t| tri_distance(q, t)).fold(f32::MAX, f32::min)
+    }
+    /// How deep a point (torso rest frame) is inside the torso mesh (m, 0 outside).
+    pub fn depth(&self, q: Vec3) -> f32 {
+        if self.winding(q).abs() > 0.5 { self.distance(q) } else { 0.0 }
+    }
+}
+
+fn tri_distance(p: Vec3, t: &[Vec3; 3]) -> f32 {
+    let (a, b, c) = (t[0], t[1], t[2]);
+    let (ab, ac, ap) = (b - a, c - a, p - a);
+    let (d1, d2) = (ab.dot(ap), ac.dot(ap));
+    if d1 <= 0.0 && d2 <= 0.0 {
+        return ap.length();
+    }
+    let bp = p - b;
+    let (d3, d4) = (ab.dot(bp), ac.dot(bp));
+    if d3 >= 0.0 && d4 <= d3 {
+        return bp.length();
+    }
+    let vc = d1 * d4 - d3 * d2;
+    if vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0 {
+        return (p - (a + ab * (d1 / (d1 - d3)))).length();
+    }
+    let cp = p - c;
+    let (d5, d6) = (ab.dot(cp), ac.dot(cp));
+    if d6 >= 0.0 && d5 <= d6 {
+        return cp.length();
+    }
+    let vb = d5 * d2 - d1 * d6;
+    if vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0 {
+        return (p - (a + ac * (d2 / (d2 - d6)))).length();
+    }
+    let va = d3 * d6 - d5 * d4;
+    if va <= 0.0 && (d4 - d3) >= 0.0 && (d5 - d6) >= 0.0 {
+        return (p - (b + (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6))))).length();
+    }
+    let denom = 1.0 / (va + vb + vc);
+    (p - (a + ab * (vb * denom) + ac * (vc * denom))).length()
+}

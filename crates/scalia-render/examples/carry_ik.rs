@@ -1,9 +1,11 @@
 //! Solves each rifle carry's arm angles (shoulder swing, elbow bend, inward turn, outward raise; per arm) for real
 //! grip targets: the right hand on the pistol grip, the left on the handguard just under the barrel, each elbow out
-//! to the side and below the hands, and the arms clear of the torso. Prints the carry table for pose.rs.
+//! to the side and below the hands, and the arms clear of the torso (AN-09: as deep as the contact tests measure, under
+//! half a centimetre). Prints the carry table for pose.rs.
 use glam::Vec3;
+use scalia_render::contact::{Body, SHOULDER_CLEAR};
 use scalia_render::mesh::{figure, part_of, Part};
-use scalia_render::pose::{elbow, hand, held, pose_vertex, PoseParams, Side, RIFLE_GUARD};
+use scalia_render::pose::{carry, elbow, hand, held, pose_vertex, Carry, PoseParams, Side, RIFLE_GUARD};
 
 struct Target { name: &'static str, grip: Vec3, pitch: f32, along: f32, elbow_r: Vec3, elbow_l: Vec3, butt: Option<Vec3> }
 
@@ -48,6 +50,16 @@ fn main() {
         // shoulder pocket by 0.6 rad: stock still in the shoulder, muzzle forward and down, elbows in and low.
         Target { name: "LowReadyFwd", grip: Vec3::new(0.06, 0.21, 1.18), pitch: -0.6, along: 0.18, elbow_r: Vec3::new(0.30, 0.04, 1.06), elbow_l: Vec3::new(-0.04, 0.25, 1.02), butt: Some(Vec3::new(0.17, 0.12, 1.36)) },
     ];
+    // AN-09: arms against the torso as the contact tests measure it (`Body::depth_in_torso`, the torso fitted to the
+    // mesh): how deep the deepest arm point goes, the shoulder itself excepted as `Body::stats` does. The banded
+    // ellipse above, shrunk to 90% and counting points, let the rifle wrist sit 4 cm in the vest.
+    let body = Body::new();
+    let arm_pts: Vec<(Part, Vec3)> = f.vertices.iter().map(|v| (part_of(v.color), Vec3::from(v.pos)))
+        .filter(|(p, v)| matches!(p, Part::LeftArm | Part::RightArm | Part::LeftForearm | Part::RightForearm)
+            && body.depth_in_torso(*v) == 0.0 && v.z < scalia_render::pose::SHOULDER_Z
+            && v.distance(Vec3::new(scalia_render::pose::SHOULDER_X * v.x.signum(), 0.0, scalia_render::pose::SHOULDER_Z)) > SHOULDER_CLEAR)
+        .collect();
+    let depth = |p: &PoseParams| arm_pts.iter().map(|(part, v)| body.depth_in_torso(pose_vertex(*v, *part, p))).fold(0.0f32, f32::max);
     let only = std::env::args().nth(1);
     let targets: Vec<_> = targets.into_iter().filter(|t| only.as_deref().is_none_or(|o| o == t.name)).collect();
     for t in &targets {
@@ -61,14 +73,26 @@ fn main() {
             let butt_right = (0.17 - b.x).max(0.0);
             let (grip_w, pocket) = match t.butt { Some(tb) => (5.0, 60.0 * (b - tb).length()), None => (30.0, 20.0 * butt_right) };
             butt_in + pocket + grip_w * (rh - t.grip).length() + 80.0 * (lh - held(RIFLE_GUARD, p)).length()
-                + 3.0 * (re - t.elbow_r).length() + 3.0 * (le - t.elbow_l).length() + 30.0 * clip + 0.5 * p.rifle_yaw.abs() + 4.0 * ((0.45 - p.elbow[0]).max(0.0) + (0.45 - p.elbow[1]).max(0.0))
+                + 3.0 * (re - t.elbow_r).length() + 3.0 * (le - t.elbow_l).length() + 30.0 * clip + 400.0 * (depth(p) - 0.005).max(0.0) + 0.5 * p.rifle_yaw.abs() + 4.0 * ((0.45 - p.elbow[0]).max(0.0) + (0.45 - p.elbow[1]).max(0.0))
         };
-        let mut best = PoseParams { rifle: t.pitch, rifle_yaw: 0.3, shoulder: [0.8, 0.8], elbow: [1.2, 1.2], ..Default::default() };
+        // AN-09: start from the shipped carry and stay near it (FRESH=1 searches from scratch): only an arm that clips moves.
+        let shipped = {
+            let mut p = PoseParams::default();
+            carry(&mut p, match t.name { "SafeHang" => Carry::SafeHang, "LowReady" => Carry::LowReady, "Collapsed" => Carry::Collapsed, "HighReady" => Carry::HighReady, "Rush" => Carry::Rush, "ReadyUp" => Carry::ReadyUp, _ => Carry::LowReadyFwd });
+            p
+        };
+        let fresh = std::env::var("FRESH").is_ok();
+        let moved = |p: &PoseParams| if fresh { 0.0 } else {
+            // The support arm (0) only follows the rifle: moving it costs more than moving the rifle arm.
+            (0..2).map(|i| if i == 0 { 4.0 } else { 1.0 } * ((p.shoulder[i] - shipped.shoulder[i]).abs() + (p.elbow[i] - shipped.elbow[i]).abs() + (p.reach[i] - shipped.reach[i]).abs() + (p.abduct[i] - shipped.abduct[i]).abs())).sum::<f32>() + (p.rifle_yaw - shipped.rifle_yaw).abs()
+        };
+        let score = |p: &PoseParams| score(p) + 3.0 * moved(p);
+        let mut best = if fresh { PoseParams { rifle: t.pitch, rifle_yaw: 0.3, shoulder: [0.8, 0.8], elbow: [1.2, 1.2], ..Default::default() } } else { shipped };
         let mut bs = score(&best);
         let mut seed: u64 = 0x2545f4914f6cdd1d;
         let mut rnd = || { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; (seed % 100_000) as f32 / 100_000.0 - 0.5 };
         for it in 0..160_000 {
-            let step = if it < 50_000 { 0.4 } else if it < 120_000 { 0.1 } else { 0.02 };
+            let step = if !fresh { if it < 80_000 { 0.05 } else { 0.01 } } else if it < 50_000 { 0.4 } else if it < 120_000 { 0.1 } else { 0.02 };
             let mut q = best;
             for i in 0..2 {
                 q.shoulder[i] = (q.shoulder[i] + rnd() * step).clamp(-0.5, 2.6);
@@ -83,8 +107,8 @@ fn main() {
         let (rh, lh) = (hand(&best, Side::Right), hand(&best, Side::Left));
         let b = held(butt, &best);
         let clip = arms.iter().filter(|(part, v)| inside(pose_vertex(*v, *part, &best))).count();
-        println!("{}: score {bs:.3}, grip {rh:.2} (off {:.3}), butt {b:.2} (in torso {}), muzzle {:.2}, left hand off guard {:.3}, arm pts in torso {clip}",
-            t.name, (rh - t.grip).length(), inside(b), held(glam::Vec3::new(0.238, 0.654, 0.86), &best), (lh - held(RIFLE_GUARD, &best)).length());
+        println!("{}: score {bs:.3}, grip {rh:.2} (off {:.3}), butt {b:.2} (in torso {}), muzzle {:.2}, left hand off guard {:.3}, arm pts in torso {clip}, deepest {:.3}",
+            t.name, (rh - t.grip).length(), inside(b), held(glam::Vec3::new(0.238, 0.654, 0.86), &best), (lh - held(RIFLE_GUARD, &best)).length(), depth(&best));
         println!("        Carry::{} => ([{:.2}, {:.2}], [{:.2}, {:.2}], [{:.2}, {:.2}], [{:.2}, {:.2}], {:.2}, {:.2}),", t.name,
             best.shoulder[0], best.shoulder[1], best.elbow[0], best.elbow[1], best.reach[0], best.reach[1], best.abduct[0], best.abduct[1], t.pitch, best.rifle_yaw);
     }

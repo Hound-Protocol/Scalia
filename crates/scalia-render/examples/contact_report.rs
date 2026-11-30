@@ -10,12 +10,12 @@ fn main() {
         Pose::Stand, Pose::Walk, Pose::Run, Pose::Sprint, Pose::Crouch, Pose::CrouchWalk, Pose::StandAim, Pose::CrouchAim,
         Pose::Prone, Pose::ProneAim, Pose::Crawl, Pose::Reload, Pose::Drop,
     ];
-    println!("{:10} {:>7} {:>7} {:>7} {:>7} {:>7} {:>7} {:>8}", "pose", "boot", "knee", "elbow", "belly", "head", "rifle", "arm-in");
+    println!("{:10} {:>7} {:>7} {:>7} {:>7} {:>7} {:>7} {:>8} {:>13}", "pose", "boot", "knee", "elbow", "belly", "head", "rifle", "arm-in", "L / R");
     for pose in poses {
         let s = contact_stats(pose, 0.0, 16);
         println!(
-            "{:10} {:7.3} {:7.3} {:7.3} {:7.3} {:7.3} {:7.3} {:8.3}  (arm worst at {:.2})",
-            format!("{pose:?}"), s.boot, s.knee, s.elbow, s.belly, s.head, s.rifle, s.arm_in, s.arm_at
+            "{:10} {:7.3} {:7.3} {:7.3} {:7.3} {:7.3} {:7.3} {:8.3} {:6.3} {:6.3}  (arm worst at {:.2})",
+            format!("{pose:?}"), s.boot, s.knee, s.elbow, s.belly, s.head, s.rifle, s.arm_in, s.arm_side[0], s.arm_side[1], s.arm_at
         );
     }
 }

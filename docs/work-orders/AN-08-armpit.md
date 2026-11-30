@@ -2,8 +2,8 @@
 
 - **ID:** AN-08
 - **Revision:** v1.0
-- **Status:** shipped. Patch: Animations 9 (Alpha 0.1.52, mesh fix: sliver gone, but the upper arm's shape changed,
-  rejected) replaced by Patch: Animations 10 (bake fix, mesh as before); verdict on 10 pending
+- **Status:** done. Patch: Animations 9 (Alpha 0.1.52, mesh fix: sliver gone, but the upper arm's shape changed,
+  rejected) replaced by Patch: Animations 10 (Alpha 0.1.53, bake fix, mesh as before). Player: arms normal, armpit clean
 - **Date:** 2026-11-29
 - **Owner:** animation lane
 - **Base:** main 56f946b (Alpha 0.1.51)
