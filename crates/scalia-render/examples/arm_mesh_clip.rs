@@ -3,8 +3,8 @@
 //! torso's triangles wind round it (generalised winding number over 0.5); its depth is the distance to the nearest
 //! torso triangle. Per pose: the deepest point over its cycle, which part, and how many points are in. With `solve`:
 //! for each carry, the least change to the rifle arm (shoulder, elbow, reach, abduct, and the rifle's pitch and turn in
-//! the hand) that keeps it within 3 mm in the poses that use it while the rifle stays where it was (stock, handguard and
-//! muzzle): the elbow swings out round the hand on the grip.
+//! the hand; its turn stays) that keeps it within 3 mm in the poses that use it, as drawn (after `grip`), with the
+//! rifle held as the tests require and the left arm bent no more and sunk no deeper than before.
 use glam::Vec3;
 use scalia_render::contact::TorsoMesh as Torso;
 use scalia_render::mesh::{figure, part_of, Part};
@@ -20,6 +20,13 @@ fn main() {
         .filter(|v| matches!(part_of(v.color), Part::RightArm | Part::RightForearm))
         .map(|v| (Vec3::from(v.pos), v.color, part_of(v.color)))
         .filter(|(at, _, _)| at.distance(Vec3::new(SHOULDER_X, 0.0, SHOULDER_Z)) > 0.16 && torso.depth(*at) == 0.0)
+        .collect();
+    let left: Vec<(Vec3, f32)> = f
+        .vertices
+        .iter()
+        .filter(|v| matches!(part_of(v.color), Part::LeftArm | Part::LeftForearm))
+        .map(|v| (Vec3::from(v.pos), v.color))
+        .filter(|(at, _)| at.distance(Vec3::new(-SHOULDER_X, 0.0, SHOULDER_Z)) > 0.16 && torso.depth(*at) == 0.0)
         .collect();
     if std::env::args().nth(1).as_deref() == Some("solve") {
         let sets: [(&str, &[Pose]); 4] = [
@@ -40,7 +47,9 @@ fn main() {
                 q.reach[1] += d[2];
                 q.abduct[1] += d[3];
                 q.rifle += d[4];
-                q.rifle_yaw += d[5];
+                // The rifle's turn in the hand stays: several poses turn the chest by it (`p.twist = -p.rifle_yaw`), and
+                // changing it twisted the torso and pulled the left arm apart re-gripping (Patch 11, rejected).
+                let _ = d[5];
                 q
             };
             // The hold as the tests require it (pose.rs tests): the stock in the shoulder pocket (4 cm standing, 7.5 on
@@ -48,17 +57,26 @@ fn main() {
             let _ = keys;
             let room = if poses.iter().any(|p| matches!(p, Pose::Walk | Pose::Run | Pose::Sprint)) { 0.075 } else { 0.04 };
             let base_pose: Vec<Pose> = poses.iter().flat_map(|&pose| std::iter::repeat_n(pose, 16)).collect();
-            let moved = |d: [f32; 6]| base.iter().zip(&base_pose).map(|(p, pose)| {
+            // How far `grip` has to bend the left arm to reach the handguard, and how deep the left arm sits in the torso,
+            // as drawn (after `grip`): neither may grow (Patch 11 bent the left arm apart).
+            let held_left = |q: &PoseParams, pose: Pose| {
+                let g = grip(q, two_handed(pose));
+                let bend = (g.shoulder[0] - q.shoulder[0]).abs() + (g.elbow[0] - q.elbow[0]).abs() + (g.reach[0] - q.reach[0]).abs() + (g.abduct[0] - q.abduct[0]).abs();
+                let deep = left.iter().map(|(v, c)| torso.depth(unpose_upper(pose_mesh_vertex(*v, *c, &g), &g))).fold(0.0f32, f32::max);
+                (g, bend, deep)
+            };
+            let left0: Vec<(f32, f32)> = base.iter().zip(&base_pose).map(|(p, pose)| { let (_, b, d) = held_left(p, *pose); (b, d) }).collect();
+            let moved = |d: [f32; 6]| base.iter().zip(&base_pose).zip(&left0).map(|((p, pose), (b0, d0))| {
                 let q = apply(p, d);
                 let stock = held(Vec3::new(0.238, -0.171, 0.887), &q).distance(Vec3::new(0.17, 0.12, 1.36));
-                let g = grip(&q, two_handed(*pose));
+                let (g, bend, deep) = held_left(&q, *pose);
                 let guard = (hand(&g, Side::Left) - held(RIFLE_GUARD, &g)).length();
-                (stock - (room - 0.01)).max(0.0) + (guard - 0.025).max(0.0)
+                (stock - (room - 0.01)).max(0.0) + (guard - 0.025).max(0.0) + 0.1 * (bend - b0 - 0.05).max(0.0) + (deep - d0 - 0.003).max(0.0)
             }).fold(0.0f32, f32::max);
             let clip = |d: [f32; 6]| {
                 let (mut worst, mut sum) = (0.0f32, 0.0f32);
-                for p in &base {
-                    let q = apply(p, d);
+                for (p, pose) in base.iter().zip(&base_pose) {
+                    let q = grip(&apply(p, d), two_handed(*pose));
                     for (v, c, _) in &pts {
                         let w = unpose_upper(pose_mesh_vertex(*v, *c, &q), &q);
                         let e = torso.depth(w);
@@ -87,7 +105,7 @@ fn main() {
             for round in 0..4 {
             if round > 0 {
                 for _ in 0..40 {
-                    let c: [f32; 6] = std::array::from_fn(|k| best[k] + rnd() * 0.12);
+                    let c: [f32; 6] = std::array::from_fn(|k| if k == 5 { 0.0 } else { best[k] + rnd() * 0.12 });
                     let s = cost(c);
                     if s < bc {
                         best = c;
@@ -98,7 +116,7 @@ fn main() {
             let mut step = 0.08;
             while step > 0.004 {
                 let mut better = false;
-                for k in 0..6 {
+                for k in 0..5 {
                     for sgn in [1.0, -1.0] {
                         let mut c = best;
                         c[k] += sgn * step;

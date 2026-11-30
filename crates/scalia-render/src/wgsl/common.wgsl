@@ -184,11 +184,11 @@ fn carry(p: ptr<function, PP>, c: u32) {
   // Each carry turns the rifle across the body (ryaw): stock out to the right shoulder, muzzle to the left.
   // Generated from pose.rs `carry` (scripts: carry_ik, then copy the table).
   if (c == 0u) {
-    (*p).sh = vec2f(0.42, -0.576); (*p).el = vec2f(0.44, 2.086); (*p).reach = vec2f(0.54, 1.124); (*p).abd = vec2f(0.12, 0.575); (*p).rifle = -0.934; (*p).ryaw = 0.899;
+    (*p).sh = vec2f(0.42, -0.407); (*p).el = vec2f(0.44, 2.061); (*p).reach = vec2f(0.54, 1.048); (*p).abd = vec2f(0.12, 0.586); (*p).rifle = -0.838; (*p).ryaw = 0.90;
   } else if (c == 1u) {
-    (*p).sh = vec2f(0.55, -0.01); (*p).el = vec2f(0.73, 1.76); (*p).reach = vec2f(0.13, 0.905); (*p).abd = vec2f(-0.04, 0.60); (*p).rifle = -0.62; (*p).ryaw = 0.89;
+    (*p).sh = vec2f(0.55, -0.09); (*p).el = vec2f(0.73, 1.92); (*p).reach = vec2f(0.13, 0.87); (*p).abd = vec2f(-0.04, 0.53); (*p).rifle = -0.50; (*p).ryaw = 0.74;
   } else if (c == 2u) {
-    (*p).sh = vec2f(0.48, -0.467); (*p).el = vec2f(0.42, 2.006); (*p).reach = vec2f(0.17, 1.246); (*p).abd = vec2f(-0.11, 0.717); (*p).rifle = -0.766; (*p).ryaw = 0.922;
+    (*p).sh = vec2f(0.48, -0.39); (*p).el = vec2f(0.42, 1.96); (*p).reach = vec2f(0.17, 1.24); (*p).abd = vec2f(-0.11, 0.63); (*p).rifle = -0.75; (*p).ryaw = 0.81;
   } else if (c == 3u) {
     (*p).sh = vec2f(1.21, 0.12); (*p).el = vec2f(0.95, 1.76); (*p).reach = vec2f(0.43, 0.57); (*p).abd = vec2f(0.18, 0.51); (*p).rifle = 0.85; (*p).ryaw = 0.41;
   } else if (c == 4u) {
@@ -199,8 +199,8 @@ fn carry(p: ptr<function, PP>, c: u32) {
     (*p).sh = vec2f(0.97, 0.13); (*p).el = vec2f(0.52, 1.86); (*p).reach = vec2f(0.24, 0.80); (*p).abd = vec2f(0.22, 0.69); (*p).rifle = -0.20; (*p).ryaw = 0.58;
   } else if (c == 6u) {
     // Combat low ready (pose.rs `Carry::LowReadyFwd`), bladed so the muzzle points ahead and down.
-    (*p).sh = vec2f(0.65, 0.011); (*p).el = vec2f(0.45, 1.904); (*p).reach = vec2f(0.36, 0.578); (*p).abd = vec2f(0.14, 0.368); (*p).rifle = -0.623; (*p).ryaw = 0.75;
-    (*p).twist = -0.75; (*p).look = 0.75;
+    (*p).sh = vec2f(0.65, -0.13); (*p).el = vec2f(0.45, 1.95); (*p).reach = vec2f(0.36, 0.70); (*p).abd = vec2f(0.14, 0.34); (*p).rifle = -0.60; (*p).ryaw = 0.70;
+    (*p).twist = -0.70; (*p).look = 0.70;
   }
 }
 
@@ -344,8 +344,8 @@ fn turn(q: vec3f, a: f32) -> vec3f {
 
 // The drop's middle keys (pose.rs `drop_reach`, `drop_plant`), as literals: the CPU hands the shader the two keys
 // of the drop around its phase (pose.rs `drop_keys`) so the drop costs no extra pose evaluations per vertex.
-const DROP_REACH_P: PP = PP(1.550000, vec2f(1.550000, -0.100000), vec2f(1.800000, 1.750000), vec2f(1.000000, -0.010000), vec2f(0.100000, 1.760000), 0.900000, 0.900000, 0.000000, -0.390930, vec2f(0.100000, 0.905000), 0.000000, 0.000000, 0.000000, 0.000000, vec2f(0.150000, 0.600000), 0.890000, vec2f(0.000000, 0.000000), 0.000000, 0.000000, 0.000000, 0.000000, vec2f(0.000000, 0.000000), vec2f(0.000000, 0.000000));
-const DROP_PLANT_P: PP = PP(1.100000, vec2f(0.900000, 0.900000), vec2f(1.350000, 1.350000), vec2f(0.900000, 0.600000), vec2f(0.500000, 2.200000), 0.600000, 0.000000, 0.650000, -0.143823, vec2f(0.100000, 0.254984), 0.000000, 0.000000, 0.000000, 0.000000, vec2f(0.150000, 0.169050), 1.500000, vec2f(0.000000, 0.000000), 0.000000, 0.000000, 0.000000, 0.008619, vec2f(0.000000, 0.000000), vec2f(0.000000, 0.000000));
+const DROP_REACH_P: PP = PP(1.550000, vec2f(1.550000, -0.100000), vec2f(1.800000, 1.750000), vec2f(1.000000, -0.090000), vec2f(0.100000, 1.920000), 0.900000, 0.900000, 0.000000, -0.390930, vec2f(0.100000, 0.870000), 0.000000, 0.000000, 0.000000, 0.000000, vec2f(0.150000, 0.530000), 0.740000, vec2f(0.000000, 0.000000), 0.000000, 0.000000, 0.000000, 0.000000, vec2f(0.000000, 0.000000), vec2f(0.000000, 0.000000));
+const DROP_PLANT_P: PP = PP(1.100000, vec2f(0.900000, 0.900000), vec2f(1.350000, 1.350000), vec2f(0.900000, 0.600000), vec2f(0.500000, 2.200000), 0.600000, 0.000000, 0.650000, -0.143823, vec2f(0.100000, 0.245123), 0.000000, 0.000000, 0.000000, 0.000000, vec2f(0.150000, 0.149328), 1.500000, vec2f(0.000000, 0.000000), 0.000000, 0.000000, 0.000000, 0.008619, vec2f(0.000000, 0.000000), vec2f(0.000000, 0.000000));
 
 // How far the chest props up half way through a crawl <-> prone blend (pose.rs CRAWL_PROP, crawl_prop).
 const CRAWL_PROP: f32 = 0.1;

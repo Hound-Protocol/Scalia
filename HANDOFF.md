@@ -4,6 +4,12 @@ Start at the [README](README.md) for all workstreams and [CONTRIBUTING.md](CONTR
 
 Last updated: 2026-11-26 (Patch: Animations 6).
 
+## Patch: Animations 12 (2026-11-30): AN-09 fixed forward
+
+- Patch 11 rejected (left arm broken, torso over-turned: the solver changed the rifle's turn, which turns the chest,
+  and the left arm's grip bend). Carries back to 0.1.53 except standing (rifle arm 3.3 to 1.6 cm); new test
+  `the_support_arm_keeps_its_hold`. A rifle-hand wrist joint is the real fix.
+
 ## Patch: Animations 11 (2026-11-30): AN-09 rifle arm out of the vest
 
 - Patch 10 verdicts: arms normal, armpit clean. The carries were re-solved for the rifle arm against the torso mesh

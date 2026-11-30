@@ -2,7 +2,8 @@
 
 - **ID:** AN-09 (filed as "AN-06" in AN-04, AN-07 and AN-08; renumbered, `animation-codex.md` uses AN-06 for LOD)
 - **Revision:** v1.0
-- **Status:** shipped (Patch: Animations 11), in-game verdict pending
+- **Status:** Patch: Animations 11 (Alpha 0.1.54) rejected in game (left arm broken in two and in the torso, torso
+  turned too much); fixed forward in Patch: Animations 12. Verdict on 12 pending
 - **Date:** 2026-11-30
 - **Owner:** animation lane
 - **Base:** main ee76ab3 (Alpha 0.1.53)
@@ -20,31 +21,38 @@ nearest slice), which bulges at the pouches and jumps between slices. Against th
 (`contact::TorsoMesh`, generalised winding number) the right wrist sank 3.3 cm standing (`SafeHang`) and sprinting
 (`Collapsed`), 1.8 to 2.0 cm running (`LowReadyFwd`) and walking (`LowReady`), 1.6 cm crouching and reloading.
 
-## Fix
+## Patch 11 (rejected)
 
-`examples/arm_mesh_clip solve`: per carry, the least change to the rifle arm (shoulder, elbow, reach, abduct) and the
-rifle's pitch and turn in the hand that brings the arm out of the torso mesh, with the hold the tests and the audit
-require as a hard limit: stock within the shoulder pocket's room less 1 cm, left hand within 2.5 cm of the handguard
-after `grip` (audit limit 3 cm), over 16 phases of each pose using the carry. Applied to pose.rs and common.wgsl (and
-the drop keys regenerated).
+`arm_mesh_clip solve` re-solved four carries for the rifle arm, the rifle's pitch and its turn in the hand, holding
+the stock and the left hand's reach to the handguard. It cleared walk, crouch, reload and run and halved standing and
+sprinting, but the solver raised the rifle's turn in the hand (walk 0.74 to 0.89) and moved the handguard: several
+poses turn the chest by that turn (`p.twist = -p.rifle_yaw`), and standing `grip` then bent the left arm 0.86 rad
+(0.32 before) and sank it 4.5 cm into the torso (1.2). The checks measured the left hand on the handguard, not the
+arm that reaches it.
 
-Limit: the hand has no wrist joint (the rifle is fixed to the forearm), so the elbow cannot swing out round a fixed
-grip without turning the rifle. Standing and sprinting keep 1 to 1.8 cm against the vest's pouches.
+## Fix (Patch 12)
+
+The solver now leaves the rifle's turn alone, measures the arms as drawn (after `grip`), and lets the left arm bend no
+further and sink no deeper than before. Within that, only the standing carry (`SafeHang`) can move (3.3 to 1.6 cm);
+the others stay as in 0.1.53. The rifle hand has no wrist joint, so the elbow cannot swing out round a fixed grip
+without turning the rifle: a wrist joint is what would clear the rest.
 
 ## Evidence (rifle arm into the torso mesh, deepest over the cycle)
 
-| Pose | Alpha 0.1.53 | AN-09 |
-|---|---|---|
-| Stand | 3.3 cm | 1.0 cm |
-| Sprint | 3.3 cm | 1.8 cm |
-| Run | 1.8 cm | 0.8 cm |
-| Walk / Crouch / Reload | 1.8 / 1.6 / 1.6 cm | 0 |
-| Left hand off the handguard (worst, audit) | | 2.5 cm (limit 3) |
+| Pose | 0.1.53 | 0.1.54 (rejected) | Patch 12 |
+|---|---|---|---|
+| Stand | 3.3 cm | 1.0 cm | 1.6 cm |
+| Sprint | 3.3 cm | 1.8 cm | 3.3 cm |
+| Run / Walk / Crouch | 1.8 / 1.8 / 1.6 cm | 0.8 / 0 / 0 | as 0.1.53 |
+| Left arm standing: grip bend, in torso | 0.32 rad, 1.2 cm | 0.86 rad, 4.5 cm | 0.37 rad, 1.5 cm |
 
-Test: `the_rifle_arm_stays_out_of_the_vest` (arms.rs). Tools: `examples/arm_mesh_clip` (report and `solve`),
-`examples/arm_clip`, `carry_ik` now starts from the shipped
-table (`FRESH=1` for a full search) and penalises depth.
+Tests: `the_rifle_arm_stays_out_of_the_vest` (depths held), `the_support_arm_keeps_its_hold` (new; fails on 0.1.54).
+Tools: `examples/arm_mesh_clip` (report, `solve`), `examples/left_hold`, `examples/arm_clip`; `contact::TorsoMesh`.
+
+Found on the way: the left (support) arm itself sits 3 to 5 cm in the torso walking, running and sprinting, in
+0.1.53 too (`left_hold`).
 
 ## Next action
 
-Player verdict. A wrist joint for the rifle hand would let the standing and sprinting holds clear fully (a rig change).
+Player verdict on Patch 12. Then decide: a wrist joint for the rifle hand (rig change in pose.rs and common.wgsl)
+to clear the rifle arm, and the left arm's own clipping.
