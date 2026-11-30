@@ -9,6 +9,12 @@ name = "scalia"
 path = "src/main.rs"
 
 [dependencies]
+# Gamepads (NE-01c): optional, as Linux needs the udev headers to build it (Fedora `systemd-devel`, Debian and
+# Ubuntu `libudev-dev`): `cargo run --release -p scalia-desktop --features gamepad`.
+gilrs = { version = "0.11.2", optional = true }
 pollster = "1.0.3"
 scalia-client = { path = "../scalia-client" }
 winit = "0.30.13"
+
+[features]
+gamepad = ["dep:gilrs"]

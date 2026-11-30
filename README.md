@@ -65,5 +65,9 @@ cargo run --release -p scalia-desktop            # 1280x720 window
 cargo run --release -p scalia-desktop -- --size 1920x1080
 ```
 
-WASD walks the commander (Shift sprints), `,` and `.` turn the camera, Esc quits. Mouse, gamepad, menus and sound
-follow in NE-01c to NE-01e.
+Controls are the browser's: WASD walks the commander (Shift sprints, Alt walks slowly), `,` and `.` turn the camera,
+the mouse selects, right holds the rifle up and left with it fires, the wheel zooms; G slings the rifle, C and X
+crouch and lie down, E uses, K starts the training assault, F follows, Esc quits. Gamepads (left stick walks, right
+stick turns, triggers aim and fire) need the `gamepad` feature and the udev headers (Fedora `systemd-devel`,
+Debian/Ubuntu `libudev-dev`): `cargo run --release -p scalia-desktop --features gamepad`. Menus, the HUD and sound
+follow in NE-01d and NE-01e; until then messages show in the window title.

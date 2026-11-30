@@ -4,6 +4,7 @@
 
 pub mod anim;
 pub mod assault;
+pub mod controls;
 pub mod effects;
 pub mod ground;
 pub mod hints;

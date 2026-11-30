@@ -2,7 +2,7 @@
 
 - **ID:** NE-01
 - **Revision:** v1.0
-- **Status:** in progress (NE-01a Patch: Engine 1; NE-01b Patch: Engine 2)
+- **Status:** in progress (NE-01a Patch: Engine 1; NE-01b Patch: Engine 2; NE-01c Patch: Engine 3)
 - **Date:** 2026-11-30
 - **Owner:** engine lane
 - **Base:** main 574d3c5 (Alpha 0.1.55)
@@ -64,7 +64,7 @@ Decisions:
 |---|---|---|
 | NE-01a | `scalia-client` split out of `scalia-wasm`: `Viewer` and its modules move; `scalia-wasm` becomes bindings only. No behaviour change. | Web build identical (all tests, `check.sh`, `hash_battle`); live site plays as before. |
 | NE-01b | `scalia-desktop`: a window renders the current battle through `scalia-render` on Vulkan; fixed 50 ms simulation steps, frames interpolated; free camera. | Runs on Bazzite + RTX 3050 Ti at 60 FPS with the default battle; frame time logged; same `hash_battle`. |
-| NE-01c | Input: keyboard and mouse actions (select, box select, orders, camera), commander movement, gamepad via `gilrs`; one input-action map shared with the web host. | Every web control works on desktop; key bindings in a settings file. |
+| NE-01c | Input: keyboard and mouse actions (select, box select, orders, camera), commander movement, gamepad via `gilrs`, in `scalia_client::controls` (the web page moves onto it with its UI in NE-01d). | Every web control without UI works on desktop; key bindings in a settings file (with NE-01e's settings). |
 | NE-01d | UI: text and panel drawing in `scalia-render`; menus, intro, HUD, selection panels, radio and the dev console ported from `web/*.js` into `scalia-client`. | Desktop reaches the web's menus and HUD without JS; the web build uses the same UI. |
 | NE-01e | Audio and persistence: `scalia-audio` mixes to `cpal` (positional sounds from `take_sounds`, `audio_env`); settings and saves on disk (XDG paths on Linux). Worker threads for animation records and culling. | Sounds match the web build; settings survive restarts; 1,000-soldier battalion frame time measured against the web. |
 | NE-01f | Shipping: release builds for Linux (and Windows), version and changelog shown in game as on the web, crash log to disk, CI building the desktop target. | A downloadable build per release; CI green on both targets. |
@@ -99,6 +99,19 @@ the Vulkan, DX12 and Metal backends natively (WebGPU only on wasm). Verified hea
 (lavapipe) under Xvfb: 120 frames drawn, the ground scene with all 26 soldiers, picture checked against the browser's
 (base, road, shadows, grass). Frame rate on real hardware still to measure (the dev machine).
 
+NE-01c (Patch: Engine 3): `scalia_client::controls`: `Controls` (held keys and buttons, pointer, drag and box state)
+turns key, button, pointer, wheel and gamepad input into game commands through the `Commands` trait, which `Viewer`
+implements; key names are the browser's (`KeyboardEvent.key`). Covered: commander movement (WASD, Shift, Alt), camera
+turns, the mouse on foot (left selects, right raises the rifle, left with it fires, the pointer aims), elsewhere drag
+pans, Shift-drag box selects, right orders (Shift runs), the wheel, G, C, X, E, K, Space, F, O, F2, T, N, P, `--debug`
+1 to 4; the gamepad (left stick, pressed to sprint, right stick, triggers) behind the `gamepad` feature (Linux needs
+the udev headers). Tests: 8 in `controls::tests` against a recording stand-in for the game (one mutation checked: firing
+without aiming fails `on_foot_left_selects_but_fires_with_the_rifle_up`). In the native build under Xvfb, keys and
+clicks injected through XTEST: K starts the training assault once, a click on open ground answers "nothing selected".
+Found and fixed: winit reports a key already down when the window gains focus as a synthetic press; acting on it fired
+K twice. Synthetic presses now only mark the key held. Not yet: the selection box is not drawn (NE-01d UI); keys that
+open UI (Tab tablet, Q inventory, H and R field checks, U, L frame cap, F3 perf) wait for NE-01d.
+
 ## Files and entry points
 
 - `crates/scalia-client/src/viewer.rs` (`Viewer`, `start_viewer`), `lib.rs` (`Sim`, `Flight`, blueprint and planet
@@ -109,5 +122,5 @@ the Vulkan, DX12 and Metal backends natively (WebGPU only on wasm). Verified hea
 
 ## Next action
 
-Player check of the native build on the dev machine (frame rate, look). Then NE-01c: mouse (select, box select,
-orders, camera), the remaining keys and gamepads, one input-action map shared with the web page.
+Player check of the native build on the dev machine (frame rate, look, controls). Then NE-01d: the UI (text and
+panels drawn by scalia-render; HUD, menus, tablet, inventory, console), with the page moving onto `controls`.
