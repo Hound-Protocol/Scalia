@@ -11,6 +11,7 @@ pub mod shaders;
 pub mod skeleton;
 pub mod skin;
 pub mod sky;
+pub mod ui;
 pub mod gpu;
 
 pub use wgpu::SurfaceTarget;

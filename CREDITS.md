@@ -49,6 +49,10 @@
   Source: https://sketchfab.com/3d-models/walkie-talkie-88d0177b7801448397b69fcd81220c3a
   Changes: rendered face-on with its display blanked for the game's live radio screen (`web/img/walkie.webp`).
 
+## Code
+- **font8x8** ([crates.io](https://crates.io/crates/font8x8)), MIT licensed; its glyphs are public domain (Daniel
+  Hepper's 8x8 bitmaps after IBM PC fonts). The native build draws its overlay text with them (`scalia-render/src/ui.rs`).
+
 ## Music
 - "Operation Vance" — temporary placeholder track supplied by the project lead (`web/sfx/music-vance.mp3`).
 - **Jukebox tracks** (`web/sfx/jukebox/`): "strawberry_candy sport heavy music hard rock 627307" (heavy-music),

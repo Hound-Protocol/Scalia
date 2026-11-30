@@ -8,7 +8,7 @@ use glam::Vec3;
 use wgpu::util::DeviceExt;
 
 use crate::camera::{light_matrix, snap_target_at, view_at};
-use crate::shaders::{BLIT_WGSL, SCENE_WGSL, SHADOW_WGSL};
+use crate::shaders::{BLIT_WGSL, SCENE_WGSL, SHADOW_WGSL, UI_WGSL};
 use crate::sky::Sky;
 
 pub const SHADOW_SIZE: u32 = 2048;
@@ -105,6 +105,7 @@ pub struct Gpu {
     scene_pipe: wgpu::RenderPipeline,
     shadow_pipe: wgpu::RenderPipeline,
     blit_pipe: wgpu::RenderPipeline,
+    ui: Overlay,
     uni: wgpu::Buffer,
     b_uni: wgpu::Buffer,
     scene_bind: wgpu::BindGroup,
@@ -121,6 +122,90 @@ pub struct Gpu {
     instance: wgpu::Instance,
     /// A second drawing surface (the tablet's map screen) with its own size and render targets.
     second: Option<(wgpu::Surface<'static>, wgpu::SurfaceConfiguration, Option<Targets>)>,
+}
+
+/// NE-01d: the screen overlay (crate::ui), drawn over the upscaled picture on the main surface.
+struct Overlay {
+    pipe: wgpu::RenderPipeline,
+    uni: wgpu::Buffer,
+    bind: wgpu::BindGroup,
+    verts: Option<wgpu::Buffer>,
+    count: u32,
+    /// Set while the second surface draws, which has no overlay.
+    off: bool,
+}
+
+impl Overlay {
+    fn new(device: &wgpu::Device, queue: &wgpu::Queue, format: wgpu::TextureFormat) -> Overlay {
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("overlay"),
+            source: wgpu::ShaderSource::Wgsl(UI_WGSL.into()),
+        });
+        const ATTR: [wgpu::VertexAttribute; 3] = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x4];
+        let pipe = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("overlay"),
+            layout: None,
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs"),
+                compilation_options: Default::default(),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: (crate::ui::FLOATS * 4) as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &ATTR,
+                })],
+            },
+            primitive: Default::default(),
+            depth_stencil: None,
+            multisample: Default::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format,
+                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+        let uni = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("overlay uniforms"),
+            size: 16,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let size = wgpu::Extent3d { width: crate::ui::ATLAS_W, height: crate::ui::ATLAS_H, depth_or_array_layers: 1 };
+        let tex = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("glyphs"),
+            size,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::R8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        queue.write_texture(
+            tex.as_image_copy(),
+            &crate::ui::atlas(),
+            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(crate::ui::ATLAS_W), rows_per_image: None },
+            size,
+        );
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor { label: Some("glyphs"), ..Default::default() });
+        let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("overlay"),
+            layout: &pipe.get_bind_group_layout(0),
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: uni.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&tex.create_view(&Default::default())) },
+                wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Sampler(&sampler) },
+            ],
+        });
+        Overlay { pipe, uni, bind, verts: None, count: 0, off: false }
+    }
 }
 
 fn vertex_layouts() -> [Option<wgpu::VertexBufferLayout<'static>>; 2] {
@@ -186,6 +271,18 @@ impl Gpu {
             .get_default_config(&adapter, width.max(1), height.max(1))
             .ok_or("surface not supported by adapter")?;
         config.usage = wgpu::TextureUsages::RENDER_ATTACHMENT;
+        // NE-01: the colours are worked out for the browser's canvas (bgra8unorm, no sRGB encoding on write). A native
+        // surface defaults to an sRGB format, which would encode them a second time (washed out): take its plain
+        // twin when the surface offers one.
+        if config.format.is_srgb() {
+            let plain = config.format.remove_srgb_suffix();
+            if surface.get_capabilities(&adapter).formats.contains(&plain) {
+                config.format = plain;
+            }
+        }
+        if std::env::var("SCALIA_LOG_GPU").is_ok() {
+            eprintln!("gpu: {adapter_name} ({:?}), surface {:?}", info.backend, config.format);
+        }
         surface.configure(&device, &config);
         let format = config.format;
 
@@ -277,6 +374,7 @@ impl Gpu {
             multiview_mask: None,
             cache: None,
         });
+        let ui = Overlay::new(&device, &queue, format);
         let blit_pipe = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("upscale"),
             layout: None,
@@ -334,7 +432,7 @@ impl Gpu {
         Ok(Gpu {
             timing,
             device, queue, surface, config, fatal_error, pending_error, scene_pipe, shadow_pipe, blit_pipe, uni, b_uni, scene_bind, shadow_bind,
-            shadow_view, one_instance, targets: None, buffers: HashMap::new(), adapter_name, software, instance, second: None,
+            ui, shadow_view, one_instance, targets: None, buffers: HashMap::new(), adapter_name, software, instance, second: None,
         })
     }
 
@@ -369,12 +467,32 @@ impl Gpu {
         std::mem::swap(&mut self.surface, &mut sec.0);
         std::mem::swap(&mut self.config, &mut sec.1);
         std::mem::swap(&mut self.targets, &mut sec.2);
+        self.ui.off = true;
         let r = self.frame(f);
+        self.ui.off = false;
         std::mem::swap(&mut self.surface, &mut sec.0);
         std::mem::swap(&mut self.config, &mut sec.1);
         std::mem::swap(&mut self.targets, &mut sec.2);
         self.second = Some(sec);
         r
+    }
+
+    /// NE-01d: the overlay to draw over every following frame of the main surface (crate::ui vertices).
+    pub fn set_ui(&mut self, verts: &[f32]) {
+        let bytes = f32_bytes(verts);
+        self.ui.count = (verts.len() / crate::ui::FLOATS) as u32;
+        if self.ui.count == 0 {
+            return;
+        }
+        if self.ui.verts.as_ref().is_none_or(|b| b.size() < bytes.len() as u64) {
+            self.ui.verts = Some(self.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("overlay vertices"),
+                size: (bytes.len() as u64).next_power_of_two().max(4096),
+                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            }));
+        }
+        self.queue.write_buffer(self.ui.verts.as_ref().expect("overlay buffer"), 0, bytes);
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {
@@ -646,6 +764,14 @@ impl Gpu {
             p.set_pipeline(&self.blit_pipe);
             p.set_bind_group(0, &t.blit_bind, &[]);
             p.draw(0..3, 0..1);
+            if let Some(buf) = self.ui.verts.as_ref().filter(|_| self.ui.count > 0 && !self.ui.off) {
+                let size = [self.config.width as f32, self.config.height as f32, 0.0, 0.0];
+                self.queue.write_buffer(&self.ui.uni, 0, f32_bytes(&size));
+                p.set_pipeline(&self.ui.pipe);
+                p.set_bind_group(0, &self.ui.bind, &[]);
+                p.set_vertex_buffer(0, buf.slice(..));
+                p.draw(0..self.ui.count, 0..1);
+            }
         }
         if let Some(tm) = self.timing.as_ref().filter(|_| measure) {
             enc.resolve_query_set(&tm.set, 0..6, &tm.resolve, 0);
